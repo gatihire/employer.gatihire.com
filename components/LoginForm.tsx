@@ -51,7 +51,7 @@ export default function LoginForm({ defaultEmail, next }: { defaultEmail: string
         <form onSubmit={(e) => { e.preventDefault(); if (email.trim()) requestCode() }} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div>
             <h1 className="pt-h1" style={{ fontSize: 20 }}>Sign in to review candidates</h1>
-            <p className="pt-sub" style={{ marginTop: 6 }}>Enter your work email. We'll send you a 6-digit code — no password needed.</p>
+            <p className="pt-sub" style={{ marginTop: 6 }}>Enter the email address registered with GatiHire (company or Gmail). We'll send you a 6-digit code — no password needed.</p>
           </div>
           <label className="pt-label" htmlFor="email">Work email</label>
           <input id="email" className="pt-input" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />

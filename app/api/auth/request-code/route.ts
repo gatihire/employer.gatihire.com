@@ -14,7 +14,7 @@ export const runtime = "nodejs"
 export async function POST(req: NextRequest) {
   const body: any = await req.json().catch(() => ({}))
   const email = normaliseEmail(body?.email)
-  if (!isEmail(email)) return NextResponse.json({ error: "Enter a valid work email." }, { status: 400 })
+  if (!isEmail(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 })
 
   const ip = ipOf(req)
   const [byEmail, byIp] = await Promise.all([codeRequestByEmailRL.limit(email), codeRequestByIpRL.limit(ip)])
@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
     const code = generateCode()
     for (const c of contacts) await issueCode(c.id, ip, code)
     await sendLoginCode({ to: contact.email, name: contact.name, code })
-  } catch {
+  } catch (err: any) {
+    // The reason stays in server logs (never shown to the visitor).
+    console.error(JSON.stringify({ level: "error", msg: "login_code_send_failed", reason: String(err?.message || err).slice(0, 300) }))
     return NextResponse.json({ error: "We couldn't send the code just now. Try again in a minute." }, { status: 502 })
   }
   return NextResponse.json({ ok: true })
