@@ -5,10 +5,20 @@ import { NextResponse, type NextRequest } from "next/server"
  * contact's access are verified on the server for every page and API call
  * (lib/auth/viewer.ts), so a forged cookie gets nowhere past this point.
  */
+const COOKIES = ["__Host-gh_partner", "gh_partner"]
+
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth")) return NextResponse.next()
-  if (req.cookies.get("gh_partner")?.value) return NextResponse.next()
+  // Writes only from our own pages: a cross-site POST is refused outright.
+  if (req.method !== "GET" && req.method !== "HEAD" && pathname.startsWith("/api/")) {
+    const origin = req.headers.get("origin")
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host")
+    if (!origin || !host || new URL(origin).host !== host) {
+      return NextResponse.json({ error: "Request blocked." }, { status: 403 })
+    }
+  }
+  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname === "/api/health") return NextResponse.next()
+  if (COOKIES.some((n) => req.cookies.get(n)?.value)) return NextResponse.next()
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Sign in first." }, { status: 401 })
   const url = req.nextUrl.clone()
   url.pathname = "/login"

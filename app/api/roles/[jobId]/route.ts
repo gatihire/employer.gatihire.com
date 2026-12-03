@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: { jobId: strin
   const viewer = await requireViewer(req)
   if (viewer instanceof NextResponse) return viewer
   try {
-    const board = await getBoard(viewer.clientId, params.jobId)
+    const board = await getBoard(viewer.clientId, params.jobId, viewer.contactId)
     if (!board) return NextResponse.json({ error: "This role isn't shared with you." }, { status: 404 })
     return NextResponse.json({ board }, noStore)
   } catch {

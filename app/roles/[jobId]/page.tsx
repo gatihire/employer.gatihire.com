@@ -1,17 +1,17 @@
 import { notFound, redirect } from "next/navigation"
 import { getViewer } from "@/lib/auth/viewer"
-import { getBoard } from "@/lib/data"
+import { getBoard, markRoleSeen } from "@/lib/data"
 import Board from "@/components/Board"
 import TopBar from "@/components/TopBar"
 
 export const dynamic = "force-dynamic"
 
-export default async function RolePage({ params }: { params: { jobId: string } }) {
+export default async function RolePage({ params, searchParams }: { params: { jobId: string }; searchParams: { c?: string } }) {
   const viewer = await getViewer()
-  if (!viewer) redirect(`/login?next=/roles/${params.jobId}`)
+  if (!viewer) redirect(`/login?next=${encodeURIComponent(`/roles/${params.jobId}${searchParams.c ? `?c=${searchParams.c}` : ""}`)}`)
   let board: Awaited<ReturnType<typeof getBoard>> = null
   try {
-    board = await getBoard(viewer.clientId, params.jobId)
+    board = await getBoard(viewer.clientId, params.jobId, viewer.contactId)
   } catch {
     return (
       <>
@@ -22,5 +22,8 @@ export default async function RolePage({ params }: { params: { jobId: string } }
   }
   // Someone else's role, or never shared: a plain 404 reveals nothing.
   if (!board) notFound()
-  return <Board initial={board} viewer={{ name: viewer.name, clientName: viewer.clientName }} />
+  // "New since your last visit" uses the previous visit (already in `board`);
+  // record this one for next time.
+  void markRoleSeen(viewer.contactId, params.jobId, viewer.clientId).catch(() => {})
+  return <Board initial={board} initialOpen={searchParams.c || null} viewer={{ name: viewer.name, clientName: viewer.clientName }} />
 }

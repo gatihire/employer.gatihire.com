@@ -61,3 +61,37 @@ test("client card logic matches admin's copy", () => {
   const strip = (s: string) => s.replace(/\r/g, "")
   assert.equal(strip(fs.readFileSync(path.resolve(__dirname, "../lib/card/client-card.ts"), "utf8")), strip(fs.readFileSync(admin, "utf8")), "lib/card/client-card.ts drifted from admin — copy it again")
 })
+
+test("mail failures are explained in plain words", async () => {
+  const { explainMailError } = await import("../lib/mailer")
+  assert.match(explainMailError(new Error("Invalid login: 535 5.7.8 Username and Password not accepted")), /rejected our login/)
+  assert.match(explainMailError(Object.assign(new Error("550 5.1.1 user unknown"), { responseCode: 550 })), /doesn't exist or bounced/)
+  assert.match(explainMailError(new Error("connect ETIMEDOUT")), /couldn't reach/)
+})
+
+test("slim summary carries no transcript; notice sorting", async () => {
+  const { summarize, noticeDays } = await import("../lib/summary")
+  const card: any = {
+    headline: { name: "A" }, facts: [], skills: [],
+    call: { verdict: "good_fit", available: true, recording_available: true, evidence: [{ label: "X", status: "verified", quote: "secret words" }], transcript: [{ speaker: "candidate", text: "long transcript" }] },
+    resume_fit: { score: 80 },
+  }
+  const s = summarize(card)
+  const json = JSON.stringify(s)
+  assert.ok(!json.includes("transcript") && !json.includes("secret words"), "board summary must not carry transcript or quotes")
+  assert.equal(s.verdict, "good_fit")
+  assert.equal(noticeDays("Immediate"), 0)
+  assert.equal(noticeDays("2 months"), 60)
+  assert.ok(noticeDays("30 days") < noticeDays(null))
+})
+
+test("cross-site writes are blocked by middleware", async () => {
+  const { middleware } = await import("../middleware")
+  const { NextRequest } = await import("next/server")
+  const mk = (origin: string | null) => new NextRequest("https://employer.gatihire.com/api/candidates/x/move", {
+    method: "POST", headers: { host: "employer.gatihire.com", ...(origin ? { origin } : {}), cookie: "gh_partner=x" },
+  })
+  assert.equal((await middleware(mk("https://evil.example")))?.status, 403)
+  assert.equal((await middleware(mk(null)))?.status, 403)
+  assert.notEqual((await middleware(mk("https://employer.gatihire.com")))?.status, 403)
+})

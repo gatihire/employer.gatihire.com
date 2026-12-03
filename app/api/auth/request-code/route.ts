@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { contactsForEmail, isEmail, issueCode, normaliseEmail } from "@/lib/auth/codes"
+import { contactsForEmail, generateCode, isEmail, issueCode, normaliseEmail } from "@/lib/auth/codes"
 import { sendLoginCode } from "@/lib/mailer"
 import { codeRequestByEmailRL, codeRequestByIpRL } from "@/lib/rateLimit"
 import { ipOf } from "@/lib/http"
@@ -26,9 +26,11 @@ export async function POST(req: NextRequest) {
   if (!contacts.length) {
     return NextResponse.json({ ok: false, noAccess: true, error: "This email doesn't have access. Contact your GatiHire account manager." }, { status: 403 })
   }
+  // One person may be a contact at two clients: one code works for each.
   const contact = contacts[0]
   try {
-    const code = await issueCode(contact.id, ip)
+    const code = generateCode()
+    for (const c of contacts) await issueCode(c.id, ip, code)
     await sendLoginCode({ to: contact.email, name: contact.name, code })
   } catch {
     return NextResponse.json({ error: "We couldn't send the code just now. Try again in a minute." }, { status: 502 })

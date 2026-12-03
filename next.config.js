@@ -5,6 +5,24 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  process.env.NODE_ENV === "production" && {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      // Next.js hydration uses inline scripts; no third-party scripts are loaded.
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://*.supabase.co",
+      "media-src 'self' https://*.supabase.co",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+    ].join("; "),
+  },
 ]
 module.exports = {
   reactStrictMode: true,
@@ -13,6 +31,6 @@ module.exports = {
   // standalone app yet, and the parent folder's config isn't ours.
   eslint: { ignoreDuringBuilds: true },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }]
+    return [{ source: "/:path*", headers: securityHeaders.filter(Boolean) }]
   },
 }

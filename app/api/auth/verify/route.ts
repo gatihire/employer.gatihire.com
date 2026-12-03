@@ -22,11 +22,18 @@ export async function POST(req: NextRequest) {
   if (!isEmail(email) || code.length !== 6) return NextResponse.json({ error: "Enter the 6-digit code from the email." }, { status: 400 })
 
   const contacts = await contactsForEmail(email)
-  const contact = contacts[0]
-  if (!contact) return NextResponse.json({ error: MESSAGES.expired }, { status: 400 })
+  if (!contacts.length) return NextResponse.json({ error: MESSAGES.expired }, { status: 400 })
 
-  const result = await verifyCode(contact.id, code)
-  if (!result.ok) return NextResponse.json({ error: MESSAGES[result.reason], reason: result.reason }, { status: 400 })
+  // The same code was issued to each company this person belongs to; sign in
+  // to the first that matches (they can switch company from the top bar).
+  let contact: (typeof contacts)[number] | null = null
+  let last: { ok: false; reason: "invalid" | "expired" | "too_many" } = { ok: false, reason: "expired" }
+  for (const c of contacts) {
+    const r = await verifyCode(c.id, code)
+    if (r.ok) { contact = c; break }
+    last = r
+  }
+  if (!contact) return NextResponse.json({ error: MESSAGES[last.reason], reason: last.reason }, { status: 400 })
 
   await supabaseAdmin.from("client_contacts").update({ last_login_at: new Date().toISOString() }).eq("id", contact.id)
   await supabaseAdmin.from("client_events").insert({ client_id: contact.client_id, contact_id: contact.id, actor_email: contact.email, type: "signed_in", meta: { ip: ipOf(req) } })

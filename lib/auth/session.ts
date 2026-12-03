@@ -5,10 +5,15 @@
  */
 import crypto from "crypto"
 
-export const SESSION_COOKIE = "gh_partner"
+/** `__Host-` in production: Secure, path=/, no Domain — can't be set by a subdomain. */
+export const SESSION_COOKIE = process.env.NODE_ENV === "production" ? "__Host-gh_partner" : "gh_partner"
 export const SESSION_DAYS = 30
 
 function key(): Buffer {
+  if (process.env.NODE_ENV === "production" && !process.env.PORTAL_SECRET) {
+    // Fail closed: never sign sessions with a fallback key in production.
+    throw new Error("PORTAL_SECRET must be set in production")
+  }
   const s = process.env.PORTAL_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ""
   if (!s) throw new Error("PORTAL_SECRET is not set")
   return crypto.createHash("sha256").update(`gh-partners-v1:session:${s}`).digest()

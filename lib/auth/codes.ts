@@ -14,6 +14,7 @@ export function generateCode(): string {
 }
 
 export function hashCode(contactId: string, code: string): string {
+  if (process.env.NODE_ENV === "production" && !process.env.PORTAL_SECRET) throw new Error("PORTAL_SECRET must be set in production")
   const s = process.env.PORTAL_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ""
   return crypto.createHmac("sha256", `gh-partners-v1:code:${s}`).update(`${contactId}:${code}`).digest("hex")
 }
@@ -38,14 +39,13 @@ export async function contactsForEmail(email: string) {
   return data || []
 }
 
-export async function issueCode(contactId: string, ip: string): Promise<string> {
+export async function issueCode(contactId: string, ip: string, code = generateCode()): Promise<string> {
   const now = new Date()
   await supabaseAdmin
     .from("client_login_codes")
     .update({ consumed_at: now.toISOString() })
     .eq("contact_id", contactId)
     .is("consumed_at", null)
-  const code = generateCode()
   const { error } = await supabaseAdmin.from("client_login_codes").insert({
     contact_id: contactId,
     code_hash: hashCode(contactId, code),

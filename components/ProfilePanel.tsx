@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { BoardCandidate } from "@/lib/data"
-import type { ClientCardEvidence } from "@/lib/card/client-card"
+import type { ClientCard, ClientCardEvidence } from "@/lib/card/client-card"
 import { ALLOWED_MOVES, REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
 
 const VERDICT: Record<string, { label: string; tone: string }> = {
@@ -43,29 +43,85 @@ function Highlight({ text, q }: { text: string; q: string }) {
 
 type Tab = "why" | "call" | "resume" | "profile"
 
+export function interviewLine(c: BoardCandidate): string | null {
+  const iv = c.interview
+  if (c.status !== "interview_r1" && c.status !== "interview_r2") return null
+  if (iv?.status === "confirmed" && iv.chosen_slot?.start) return `Interview ${fmt(iv.chosen_slot.start)} (IST)`
+  if (iv?.status === "reschedule_requested") return "Candidate asked for other times — GatiHire is arranging"
+  return "Waiting for GatiHire to confirm a time"
+}
+
+function Skeleton() {
+  return (
+    <div className="pt-dossier-in" style={{ maxWidth: "none" }} aria-busy="true" aria-label="Loading profile">
+      {[72, 40, 120, 160, 90].map((h, i) => <div key={i} className="pt-skel" style={{ height: h }} />)}
+    </div>
+  )
+}
+
 export default function ProfilePanel({
   c,
+  card,
+  position,
   onClose,
   onMove,
+  onPrev,
+  onNext,
+  onUndo,
 }: {
   c: BoardCandidate
+  card: ClientCard | null
+  position: string
   onClose: () => void
   onMove: (to: Stage) => void
+  onPrev: (() => void) | null
+  onNext: (() => void) | null
+  onUndo?: () => void
 }) {
-  const card = c.card
   const [tab, setTab] = useState<Tab>("why")
+  const panelRef = useRef<HTMLElement>(null)
   const [q, setQ] = useState("")
   const [hit, setHit] = useState<number | null>(null)
   const lineRefs = useRef<(HTMLDivElement | null)[]>([])
 
   useEffect(() => { setTab("why"); setQ(""); setHit(null) }, [c.id])
+  useEffect(() => { panelRef.current?.focus() }, [c.id])
+
+  const moves = ALLOWED_MOVES[c.status] || []
+  // Keyboard: Esc close · J/K or ←/→ next/previous · I interview · R reject · H hold.
+  // Tab stays inside the panel while it's open.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
+      if (e.key === "Escape") { onClose(); return }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.key === "j" || e.key === "ArrowRight") && onNext) { e.preventDefault(); onNext() }
+      else if ((e.key === "k" || e.key === "ArrowLeft") && onPrev) { e.preventDefault(); onPrev() }
+      else if (e.key === "i") { const f = moves.find((m) => m !== "rejected" && m !== "on_hold"); if (f) onMove(f) }
+      else if (e.key === "r" && moves.includes("rejected")) onMove("rejected")
+      else if (e.key === "h" && moves.includes("on_hold")) onMove("on_hold")
+      else if (e.key === "Tab" && panelRef.current) {
+        const f = panelRef.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input,textarea,audio,[tabindex]:not([tabindex='-1'])")
+        if (!f.length) return
+        const first = f[0], last = f[f.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
+  }, [onClose, onNext, onPrev, onMove, moves])
+
+  const s = c.summary
+  const head = card?.headline || s.headline
+  const phone = card?.contact.phone ? digits(card.contact.phone) : null
+  const reasonLabel = c.reason ? REJECT_REASONS.find((r) => r.id === c.reason)?.label : null
+  const forward = moves.filter((m) => m !== "rejected" && m !== "on_hold")
+  const ivLine = interviewLine(c)
 
   const showQuote = (quote: string) => {
+    if (!card) return
     setTab("call")
     const needle = quote.toLowerCase().slice(0, 40)
     const idx = card.call.transcript.findIndex((l) => l.text.toLowerCase().includes(needle))
@@ -78,46 +134,54 @@ export default function ProfilePanel({
     void fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "transcript_opened", shareCandidateId: c.id }) }).catch(() => {})
   }
 
-  const verdict = card.call.verdict ? VERDICT[card.call.verdict] : null
-  const asked = card.call.evidence.filter((e: ClientCardEvidence) => e.status !== "not_asked")
-  const facts = card.facts
-  const moves = ALLOWED_MOVES[c.status] || []
-  const forward = moves.filter((m) => m !== "rejected" && m !== "on_hold")
-  const phone = card.contact.phone ? digits(card.contact.phone) : null
-  const reasonLabel = c.reason ? REJECT_REASONS.find((r) => r.id === c.reason)?.label : null
+  const verdict = s.verdict ? VERDICT[s.verdict] : null
+  const asked = card ? card.call.evidence.filter((e: ClientCardEvidence) => e.status !== "not_asked") : []
+  const facts = card?.facts || s.facts
 
   return (
     <>
       <div className="pt-drawer-scrim" onClick={onClose} />
-      <aside className="pt-drawer" role="dialog" aria-modal="true" aria-label={`${card.headline.name} profile`}>
+      <aside className="pt-drawer" role="dialog" aria-modal="true" aria-label={`${head.name} profile`} ref={panelRef} tabIndex={-1}>
         <div className="pt-drawer-head">
           <button className="pt-btn sm ghost" onClick={onClose} aria-label="Close profile">← Back</button>
-          <span className={`pt-pill ${STATUS_TONE[c.status]}`}>{STAGE_LABEL[c.status]}</span>
-          {c.updatedAt ? <span className="pt-tag info">Updated</span> : null}
+          <span className="pt-sub mono" style={{ fontSize: 12 }}>{position}</span>
+          <button className="pt-btn sm ghost" onClick={onPrev || undefined} disabled={!onPrev} aria-label="Previous candidate" title="Previous (K)">‹</button>
+          <button className="pt-btn sm ghost" onClick={onNext || undefined} disabled={!onNext} aria-label="Next candidate" title="Next (J)">›</button>
           <span style={{ marginLeft: "auto" }} />
           {phone ? <a className="pt-btn sm" href={`tel:${phone}`}>Call</a> : null}
-          {phone ? <a className="pt-btn sm" href={`https://wa.me/${phone.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}
-          {card.contact.email ? <a className="pt-btn sm" href={`mailto:${card.contact.email}`}>Email</a> : null}
+          {phone ? <a className="pt-btn sm hide-sm" href={`https://wa.me/${phone.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}
+          {card?.contact.email ? <a className="pt-btn sm hide-sm" href={`mailto:${card.contact.email}`}>Email</a> : null}
         </div>
 
         <div className="pt-drawer-body">
           <div className="pt-dossier-in" style={{ maxWidth: "none" }}>
             <header style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <h2 className="pt-dname">{card.headline.name}</h2>
-              <div className="pt-sub" style={{ fontSize: 14 }}>
-                {[card.headline.current_role, card.headline.current_company && `at ${card.headline.current_company}`].filter(Boolean).join(" ")}
-                {[card.headline.experience_years != null ? `${card.headline.experience_years} yrs` : null, card.headline.location].filter(Boolean).map((s) => ` · ${s}`).join("")}
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <span className={`pt-pill ${STATUS_TONE[c.status]}`}>{STAGE_LABEL[c.status]}</span>
+                {c.updatedAt ? <span className="pt-tag info">Updated {fmt(c.updatedAt)}</span> : null}
+                {verdict ? <span className={`pt-pill ${verdict.tone}`}>AI call: {verdict.label}</span> : null}
               </div>
+              <h2 className="pt-dname">{head.name}</h2>
+              <div className="pt-sub" style={{ fontSize: 14 }}>
+                {[head.current_role, head.current_company && `at ${head.current_company}`].filter(Boolean).join(" ")}
+                {[head.experience_years != null ? `${head.experience_years} yrs` : null, head.location].filter(Boolean).map((x) => ` · ${x}`).join("")}
+              </div>
+              {ivLine ? <p className="pt-iv">{ivLine}</p> : null}
               {c.status === "withdrawn" ? <p className="pt-sub">GatiHire has withdrawn this candidate — they're no longer available.</p> : null}
               {c.decidedAt && c.status !== "pending" ? (
-                <p className="pt-sub" style={{ fontSize: 12.5 }}>
-                  {STAGE_LABEL[c.status]} · {c.decidedBy || "your team"} · {fmt(c.decidedAt)}{reasonLabel ? ` · ${reasonLabel}` : ""}{c.note ? ` — “${c.note}”` : ""}
+                <p className="pt-sub" style={{ fontSize: 12.5, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <span>{STAGE_LABEL[c.status]} · {c.decidedBy || "your team"} · {fmt(c.decidedAt)}{reasonLabel ? ` · ${reasonLabel}` : ""}{c.note ? ` — “${c.note}”` : ""}</span>
+                  {onUndo && c.undoUntil && new Date(c.undoUntil).getTime() > Date.now() ? (
+                    <button className="pt-btn sm" onClick={onUndo}>Undo (until {new Date(c.undoUntil).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })})</button>
+                  ) : null}
                 </p>
               ) : null}
-              {c.slots.length && (c.status === "interview_r1" || c.status === "interview_r2") ? (
-                <p className="pt-sub" style={{ fontSize: 12.5 }}>Your preferred times: {c.slots.map((s) => fmt(s.start)).join(" · ")} (IST)</p>
+              {c.interview?.proposed_slots?.length && c.interview.status !== "confirmed" && (c.status === "interview_r1" || c.status === "interview_r2") ? (
+                <p className="pt-sub" style={{ fontSize: 12.5 }}>Your preferred times: {c.interview.proposed_slots.map((x) => fmt(x.start)).join(" · ")} (IST)</p>
               ) : null}
             </header>
+
+            {!card ? <Skeleton /> : <>
 
             <div className="pt-dtabs" role="tablist">
               {([["why", "Why this candidate"], ["call", "AI screening"], ["resume", "Resume"], ["profile", "Profile"]] as [Tab, string][]).map(([id, label]) => (
@@ -281,16 +345,17 @@ export default function ProfilePanel({
                 </div>
               </section>
             ) : null}
+            </>}
           </div>
         </div>
 
         {c.status !== "withdrawn" && moves.length ? (
           <div className="pt-drawer-head" style={{ borderTop: "1px solid var(--pt-line)", borderBottom: 0, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            {moves.includes("rejected") ? <button className="pt-btn" onClick={() => onMove("rejected")}>Reject</button> : null}
-            {moves.includes("on_hold") ? <button className="pt-btn ghost" onClick={() => onMove("on_hold")}>Hold</button> : null}
-            {forward.map((m) => (
-              <button key={m} className={`pt-btn ${m === forward[0] ? "ok" : ""}`} onClick={() => onMove(m)}>
-                {m === "interview_r1" ? "Move to interview" : `Move to ${STAGE_LABEL[m]}`}
+            {moves.includes("rejected") ? <button className="pt-btn" onClick={() => onMove("rejected")}>Reject <span className="pt-kbd">R</span></button> : null}
+            {moves.includes("on_hold") ? <button className="pt-btn ghost" onClick={() => onMove("on_hold")}>Hold <span className="pt-kbd">H</span></button> : null}
+            {forward.map((m, i) => (
+              <button key={m} className={`pt-btn ${i === 0 ? "ok" : ""}`} onClick={() => onMove(m)}>
+                {m === "interview_r1" ? "Move to interview" : `Move to ${STAGE_LABEL[m]}`}{i === 0 ? <span className="pt-kbd">I</span> : null}
               </button>
             ))}
           </div>

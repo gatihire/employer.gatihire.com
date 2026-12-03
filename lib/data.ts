@@ -8,6 +8,7 @@ import "server-only"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { cache, redis } from "@/lib/redis"
 import type { ClientCard } from "@/lib/card/client-card"
+import { summarize, type CardSummary } from "@/lib/summary"
 import { buildClientCardsForJob } from "@/lib/card/client-card-loader"
 import {
   type Stage,
@@ -25,6 +26,16 @@ export interface RoleSummary {
   total: number
   lastSharedAt: string
   oldestPendingAt: string | null
+  /** Shared after this contact last opened the role (or never opened). */
+  newSinceVisit: number
+  lastSeenAt: string | null
+}
+
+export interface InterviewState {
+  status: string
+  round: number
+  chosen_slot: { start: string } | null
+  proposed_slots: { start: string }[]
 }
 
 export interface BoardCandidate {
@@ -39,20 +50,21 @@ export interface BoardCandidate {
   note: string | null
   reason: string | null
   undoUntil: string | null
-  slots: { start: string; end?: string }[]
-  card: ClientCard
+  cardBuiltAt: string | null
+  hrNote: string | null
+  interview: InterviewState | null
+  summary: CardSummary
+}
+
+export interface BoardData {
+  jobId: string
+  title: string
+  location: string | null
+  lastSeenAt: string | null
+  candidates: BoardCandidate[]
 }
 
 // ── cache version: one bump refreshes every cached view of a client ─────────
-
-async function version(clientId: string): Promise<number> {
-  if (!redis) return 0
-  try {
-    return Number((await redis.get(`emp:${clientId}:ver`)) || 0)
-  } catch {
-    return 0
-  }
-}
 
 export async function bumpVersion(clientId: string) {
   if (!redis) return
@@ -61,139 +73,219 @@ export async function bumpVersion(clientId: string) {
   } catch {}
 }
 
-// ── ownership ───────────────────────────────────────────────────────────────
+/**
+ * Read-through cache tied to the client's version, in ONE Redis round-trip:
+ * MGET the version and the entry together; the entry is valid only if it was
+ * written at the current version. Redis down → load directly.
+ */
+async function versioned<T>(clientId: string, key: string, ttl: number, load: () => Promise<T>): Promise<T> {
+  const verKey = `emp:${clientId}:ver`
+  const fullKey = `emp:${clientId}:${key}`
+  let ver = 0
+  if (redis) {
+    try {
+      const [v, hit] = (await redis.mget(verKey, fullKey)) as [number | null, { v: number; d: T } | null]
+      ver = Number(v || 0)
+      if (hit && hit.v === ver) return hit.d
+    } catch {}
+  }
+  const data = await load()
+  if (redis) {
+    try {
+      await redis.set(fullKey, { v: ver, d: data }, { ex: ttl })
+    } catch {}
+  }
+  return data
+}
 
-async function sharesFor(clientId: string, jobId?: string) {
-  const { data: jobs, error: jErr } = await supabaseAdmin.from("jobs").select("id").eq("client_id", clientId)
-  if (jErr) throw new Error(jErr.message)
-  const jobIds = (jobs || []).map((j: any) => String(j.id))
-  let q = supabaseAdmin
-    .from("shortlist_shares")
-    .select("id, job_id, client_id, created_at, jobs:job_id (id, title, city, location, client_id, recruiter_email, account_manager_email)")
-    .order("created_at", { ascending: false })
-  q = jobIds.length ? q.or(`client_id.eq.${clientId},job_id.in.(${jobIds.join(",")})`) : q.eq("client_id", clientId)
-  if (jobId) q = q.eq("job_id", jobId)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  return (data || []).filter((s: any) => !s.client_id || String(s.client_id) === clientId)
+async function dropKey(clientId: string, key: string) {
+  if (!redis) return
+  try {
+    await redis.del(`emp:${clientId}:${key}`)
+  } catch {}
 }
 
 const one = (v: any) => (Array.isArray(v) ? v[0] : v)
 
 // ── home ────────────────────────────────────────────────────────────────────
 
-const ZERO: Record<Stage, number> = { pending: 0, on_hold: 0, interview_r1: 0, interview_r2: 0, offer: 0, rejected: 0, withdrawn: 0 }
+/** One database round-trip (public.portal_roles). Cached per contact for 60 s. */
+export async function listRoles(clientId: string, contactId: string): Promise<RoleSummary[]> {
+  return versioned(clientId, `roles:${contactId}`, 60, () => loadRoles(clientId, contactId))
+}
 
-export async function listRoles(clientId: string): Promise<RoleSummary[]> {
-  const key = `emp:${clientId}:v${await version(clientId)}:roles`
-  const hit = await cache.get<RoleSummary[]>(key)
-  if (hit) return hit
-
-  const shares = await sharesFor(clientId)
-  if (!shares.length) return []
-  const { data: rows, error } = await supabaseAdmin
-    .from("shortlist_share_candidates")
-    .select("share_id, candidate_id, status, created_at")
-    .in("share_id", shares.map((s: any) => s.id))
-    .order("created_at", { ascending: false })
+async function loadRoles(clientId: string, contactId: string): Promise<RoleSummary[]> {
+  const { data, error } = await supabaseAdmin.rpc("portal_roles", { p_client: clientId, p_contact: contactId })
   if (error) throw new Error(error.message)
-
-  const shareById = new Map(shares.map((s: any) => [String(s.id), s]))
-  const byJob = new Map<string, RoleSummary>()
-  const seen = new Set<string>()
-  for (const r of rows || []) {
-    const share: any = shareById.get(String(r.share_id))
-    const job = share && one(share.jobs)
-    if (!job) continue
-    const jobId = String(job.id)
-    if (seen.has(`${jobId}:${r.candidate_id}`)) continue
-    seen.add(`${jobId}:${r.candidate_id}`)
-    if (!byJob.has(jobId)) {
-      byJob.set(jobId, { jobId, title: String(job.title || "Role").trim(), location: job.city || job.location || null, counts: { ...ZERO }, total: 0, lastSharedAt: share.created_at, oldestPendingAt: null })
-    }
-    const role = byJob.get(jobId)!
-    const st = (r.status || "pending") as Stage
-    role.counts[st] = (role.counts[st] || 0) + 1
-    role.total++
-    if (share.created_at > role.lastSharedAt) role.lastSharedAt = share.created_at
-    if (st === "pending" && (!role.oldestPendingAt || r.created_at < role.oldestPendingAt)) role.oldestPendingAt = r.created_at
-  }
-  const roles = [...byJob.values()].sort((a, b) => b.counts.pending - a.counts.pending || b.lastSharedAt.localeCompare(a.lastSharedAt))
-  await cache.set(key, roles, 60)
+  const roles: RoleSummary[] = (data || []).map((r: any) => ({
+    jobId: r.job_id,
+    title: r.title || "Role",
+    location: r.location,
+    counts: { pending: r.pending, on_hold: r.on_hold, interview_r1: r.interview_r1, interview_r2: r.interview_r2, offer: r.offer, rejected: r.rejected, withdrawn: r.withdrawn },
+    total: r.total,
+    lastSharedAt: r.last_shared_at,
+    oldestPendingAt: r.oldest_pending_at,
+    newSinceVisit: r.new_since_visit,
+    lastSeenAt: r.last_seen_at,
+  }))
+  // Waiting on you first (oldest wait first), then most recently shared.
+  roles.sort(
+    (a, b) =>
+      (b.counts.pending > 0 ? 1 : 0) - (a.counts.pending > 0 ? 1 : 0) ||
+      (a.oldestPendingAt || "9").localeCompare(b.oldestPendingAt || "9") ||
+      b.lastSharedAt.localeCompare(a.lastSharedAt)
+  )
   return roles
+}
+
+export interface ActivityItem {
+  type: string
+  at: string
+  who: string
+  candidate: string
+  jobId: string | null
+  jobTitle: string | null
+  reason: string | null
+}
+
+/** The client team's last actions, for the Home activity strip. */
+export async function recentActivity(clientId: string, limit = 8): Promise<ActivityItem[]> {
+  return versioned(clientId, "activity", 60, () => loadActivity(clientId, limit))
+}
+
+async function loadActivity(clientId: string, limit: number): Promise<ActivityItem[]> {
+  const { data } = await supabaseAdmin
+    .from("client_events")
+    .select("type, created_at, actor_email, meta, client_contacts:contact_id (name), shortlist_share_candidates:share_candidate_id (name, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
+    .eq("client_id", clientId)
+    .or("type.like.moved:%,type.eq.undo")
+    .order("created_at", { ascending: false })
+    .limit(limit)
+  const rows: ActivityItem[] = (data || []).map((e: any) => {
+    const sc = one(e.shortlist_share_candidates)
+    const share = sc && one(sc.shortlist_shares)
+    const job = share && one(share.jobs)
+    return {
+      type: String(e.type),
+      at: e.created_at,
+      who: one(e.client_contacts)?.name || e.actor_email || "Your team",
+      candidate: sc?.name || "a candidate",
+      jobId: share?.job_id || null,
+      jobTitle: job?.title ? String(job.title).trim() : null,
+      reason: e.meta?.reason || null,
+    }
+  })
+  return rows
 }
 
 // ── one role ────────────────────────────────────────────────────────────────
 
-export async function getBoard(clientId: string, jobId: string) {
-  const key = `emp:${clientId}:v${await version(clientId)}:board:${jobId}`
-  const hit = await cache.get<{ jobId: string; title: string; location: string | null; candidates: BoardCandidate[] }>(key)
-  if (hit) return hit
+/**
+ * One round-trip (public.portal_board): slim rows, no transcripts. Shares made
+ * before cards existed get their card built once and saved back.
+ */
+export async function getBoard(clientId: string, jobId: string, contactId: string): Promise<BoardData | null> {
+  const [base, seen] = await Promise.all([
+    versioned(clientId, `board:${jobId}`, 60, () => loadBoard(clientId, jobId)),
+    supabaseAdmin.from("client_role_views").select("last_seen_at").eq("contact_id", contactId).eq("job_id", jobId).maybeSingle(),
+  ])
+  if (!base) return null
+  return { ...base, lastSeenAt: seen.data?.last_seen_at ?? null }
+}
 
-  const shares = await sharesFor(clientId, jobId)
-  if (!shares.length) return null
-  const job = one(shares[0].jobs)
+async function loadBoard(clientId: string, jobId: string): Promise<Omit<BoardData, "lastSeenAt"> | null> {
+  {
+    const [{ data: rows, error }, { data: job }] = await Promise.all([
+      supabaseAdmin.rpc("portal_board", { p_client: clientId, p_job: jobId }),
+      supabaseAdmin.from("jobs").select("title, city, location").eq("id", jobId).maybeSingle(),
+    ])
+    if (error) throw new Error(error.message)
+    if (!rows || !rows.length) return null
 
-  const { data: rows, error } = await supabaseAdmin
-    .from("shortlist_share_candidates")
-    .select("id, share_id, candidate_id, status, created_at, viewed_at, client_updated_at, decided_at, decided_by, decision_note, pass_reason_code, undo_until, client_card, hr_note")
-    .in("share_id", shares.map((s: any) => s.id))
-    .order("created_at", { ascending: false })
-  if (error) throw new Error(error.message)
+    const missing = (rows as any[]).filter((r) => !r.summary)
+    if (missing.length) {
+      const built = await buildClientCardsForJob(
+        jobId,
+        missing.map((r) => String(r.candidate_id)),
+        Object.fromEntries(missing.map((r) => [String(r.candidate_id), r.hr_note]))
+      )
+      const now = new Date().toISOString()
+      for (const r of missing) {
+        const card = built.get(String(r.candidate_id))?.card
+        if (!card) continue
+        r.summary = summarize(card)
+        r.card_built_at = now
+        // Save back: the next read is one fast query.
+        void supabaseAdmin
+          .from("shortlist_share_candidates")
+          .update({ client_card: card, card_built_at: now })
+          .eq("id", r.id)
+          .is("client_card", null)
+          .then(() => {}, () => {})
+      }
+    }
 
-  const latest = new Map<string, any>()
-  for (const r of rows || []) if (!latest.has(String(r.candidate_id))) latest.set(String(r.candidate_id), r)
-  const list = [...latest.values()]
-
-  // Shares made before cards existed: build now (not saved).
-  const missing = list.filter((r) => !r.client_card)
-  const built = missing.length
-    ? await buildClientCardsForJob(jobId, missing.map((r) => String(r.candidate_id)), Object.fromEntries(missing.map((r) => [String(r.candidate_id), r.hr_note])))
-    : new Map()
-
-  const ids = list.map((r) => r.id)
-  const { data: interviews } = ids.length
-    ? await supabaseAdmin.from("client_interviews").select("share_candidate_id, proposed_slots, created_at").in("share_candidate_id", ids).order("created_at", { ascending: false })
-    : { data: [] as any[] }
-  const slotsBy = new Map<string, any[]>()
-  for (const i of interviews || []) if (!slotsBy.has(i.share_candidate_id)) slotsBy.set(i.share_candidate_id, Array.isArray(i.proposed_slots) ? i.proposed_slots : [])
-
-  const candidates: BoardCandidate[] = []
-  for (const r of list) {
-    const card: ClientCard | undefined = r.client_card || built.get(String(r.candidate_id))?.card
-    if (!card) continue
-    candidates.push({
-      id: String(r.id),
-      candidateId: String(r.candidate_id),
-      status: (r.status || "pending") as Stage,
-      sharedAt: r.created_at,
-      viewedAt: r.viewed_at,
-      updatedAt: r.client_updated_at,
-      decidedAt: r.decided_at,
-      decidedBy: r.decided_by,
-      note: r.decision_note,
-      reason: r.pass_reason_code,
-      undoUntil: r.undo_until,
-      slots: slotsBy.get(String(r.id)) || [],
-      card,
-    })
+    const verdictRank: Record<string, number> = { strong_fit: 0, good_fit: 1, possible_fit: 2, not_fit: 3 }
+    const candidates: BoardCandidate[] = (rows as any[])
+      .filter((r) => r.summary)
+      .map((r) => ({
+        id: String(r.id),
+        candidateId: String(r.candidate_id),
+        status: (r.status || "pending") as Stage,
+        sharedAt: r.shared_at,
+        viewedAt: r.viewed_at,
+        updatedAt: r.updated_at,
+        decidedAt: r.decided_at,
+        decidedBy: r.decided_by,
+        note: r.note,
+        reason: r.reason,
+        undoUntil: r.undo_until,
+        cardBuiltAt: r.card_built_at,
+        hrNote: r.hr_note,
+        interview: r.interview || null,
+        summary: r.summary as CardSummary,
+      }))
+      .sort(
+        (a, b) =>
+          (verdictRank[a.summary.verdict || ""] ?? 4) - (verdictRank[b.summary.verdict || ""] ?? 4) ||
+          (b.summary.resume_score ?? 0) - (a.summary.resume_score ?? 0)
+      )
+    return { jobId, title: String(job?.title || "Role").trim(), location: job?.city || job?.location || null, candidates }
   }
-  const verdictRank: Record<string, number> = { strong_fit: 0, good_fit: 1, possible_fit: 2, not_fit: 3 }
-  candidates.sort(
-    (a, b) =>
-      (verdictRank[a.card.call.verdict || ""] ?? 4) - (verdictRank[b.card.call.verdict || ""] ?? 4) ||
-      (b.card.resume_fit.score ?? 0) - (a.card.resume_fit.score ?? 0)
-  )
-  const result = { jobId, title: String(job?.title || "Role").trim(), location: job?.city || job?.location || null, candidates }
-  await cache.set(key, result, 60)
-  return result
+}
+
+/** Records that this contact opened the role (drives "New since your last visit"). */
+export async function markRoleSeen(contactId: string, jobId: string, clientId: string) {
+  await supabaseAdmin.from("client_role_views").upsert({ contact_id: contactId, job_id: jobId, last_seen_at: new Date().toISOString() })
+  // Only this contact's Home counts change; don't invalidate the whole client.
+  await dropKey(clientId, `roles:${contactId}`)
+}
+
+/**
+ * The full card for the profile panel. Cached with its owning client so a
+ * repeat open needs no database call; the owner is checked on every read.
+ * Admin's "Notify client of update" deletes `emp:card:{id}` after rebuilding.
+ */
+export async function getCandidateCard(clientId: string, shareCandidateId: string): Promise<ClientCard | null> {
+  const key = `emp:card:${shareCandidateId}`
+  const hit = await cache.get<{ clientId: string; card: ClientCard }>(key)
+  if (hit) return hit.clientId === clientId ? hit.card : null
+  const owned = await getOwned(clientId, shareCandidateId, true)
+  if (!owned) return null
+  let card = owned.row.client_card as ClientCard | null
+  if (!card) {
+    const built = await buildClientCardsForJob(owned.share.job_id, [String(owned.row.candidate_id)], { [String(owned.row.candidate_id)]: owned.row.hr_note })
+    card = built.get(String(owned.row.candidate_id))?.card || null
+  }
+  if (card) await cache.set(key, { clientId, card }, 600)
+  return card
 }
 
 /** The share row, only if it belongs to this client. */
-export async function getOwned(clientId: string, shareCandidateId: string) {
+export async function getOwned(clientId: string, shareCandidateId: string, withCard = false) {
   const { data: row } = await supabaseAdmin
     .from("shortlist_share_candidates")
-    .select("id, share_id, application_id, candidate_id, name, status, previous_status, undo_until, decided_by, viewed_at, shortlist_shares:share_id (id, job_id, client_id, jobs:job_id (id, title, client_id, recruiter_email, account_manager_email))")
+    .select(`id, share_id, application_id, candidate_id, name, status, previous_status, undo_until, decided_by, viewed_at${withCard ? ", client_card, hr_note" : ""}, shortlist_shares:share_id (id, job_id, client_id, jobs:job_id (id, title, client_id, recruiter_email, account_manager_email))`)
     .eq("id", shareCandidateId)
     .maybeSingle()
   if (!row) return null
