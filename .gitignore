@@ -4,3 +4,6 @@ node_modules
 .env
 *.tsbuildinfo
 .vercel
+
+# Real client names — kept local, never pushed (repo is public)
+docs/client-contacts-needed.md
