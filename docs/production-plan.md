@@ -29,3 +29,14 @@ Automated tests (slim board size, viewer cache invalidation, Origin check, optim
 
 ## Known behaviour
 - A role that isn't the client's renders "This page isn't available" with **HTTP 200**, because route skeletons (`loading.tsx`) start streaming before the check. No data is sent; the API returns 404.
+
+## Step 5 status (admin, commit aacd15e — committed locally, not yet pushed/deployed)
+| Item | Status |
+|---|---|
+| Client page → Contacts (add/edit/access toggle/remove, sign-out on revoke, copy sign-in link) | ✅ |
+| Job pipeline bulk bar → **Share with client** (3 steps, proof check with required note, email preview, inline Add contact) | ✅ |
+| `POST /api/jobs/[id]/client-share` (share, move to Client review, employer cache refresh, per-contact email + 1 retry, `email_sent`/`email_failed` events) | ✅ |
+| Result panel + toast: sent / partial / failed per recipient with reason; Retry failed; Copy sign-in link | ✅ |
+| Share labels on pipeline cards, "N not yet shared" counter, jobs-list badge | ⏳ next |
+| Notify client of update / Pull back | ⏳ next |
+| Steps 6 (reminders, Today items) | ⏳ |
