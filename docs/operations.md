@@ -4,7 +4,8 @@
 | Var | Notes |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | same project as admin |
-| `PORTAL_SECRET` | set in production (signs sessions and code hashes); long random string |
+| `PORTAL_SECRET` | **required in production** (the app refuses to sign sessions without it); long random string |
+| `POSTMARK_SERVER_TOKEN` | optional — used when SMTP isn't configured |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | cache + rate limits; app works without (no limits, no cache) |
 | `SMTP_HOST/PORT/SECURE/USER/PASS`, `PORTAL_EMAIL_FROM` | sign-in codes and HR notifications |
 | `NEXT_PUBLIC_SITE_URL` | https://employer.gatihire.com |
@@ -12,6 +13,9 @@
 
 ## Deploy
 GitHub repo → Vercel project → domain employer.gatihire.com. Node ≥ 20.9. `npm run build`. Security headers come from `next.config.js`.
+
+## Health
+`GET /api/health` → `{ ok, checks: { database, redis, mail, secret } }`, 503 when something required is missing. Point the uptime monitor at it.
 
 ## Local
 `npm install`, `.env.local` (copy the vars above), `npm run dev` (port 3002), `npm test`, `npm run typecheck`.

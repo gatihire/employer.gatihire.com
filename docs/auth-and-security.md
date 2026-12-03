@@ -19,8 +19,13 @@ Every request re-reads the contact: revoked, portal access off, or `session_vers
 ## Rate limits (Upstash; allow-all if Redis is missing)
 code requests per email/IP, verify per IP, 120 API calls/min per contact, 40 decisions/min per contact.
 
-## Headers
-X-Frame-Options DENY, nosniff, strict referrer, X-Robots-Tag noindex, restrictive Permissions-Policy (`next.config.js`).
+## Requests and headers
+- Every non-GET `/api/*` must carry an `Origin` matching the host (middleware) — cross-site writes get 403.
+- Production: CSP (`default-src 'self'`, media/images from Supabase storage only, `frame-ancestors 'none'`), HSTS, `__Host-gh_partner` cookie, and the app refuses to sign anything without `PORTAL_SECRET`.
+- Always: X-Frame-Options DENY, nosniff, strict referrer, X-Robots-Tag noindex, restrictive Permissions-Policy.
+
+## One email, several companies
+The same code is issued for every active contact row with that email; sign-in picks the first match, and the top bar offers "Switch to …" (`POST /api/auth/switch`, only to contacts with the same email).
 
 ## Database
 RLS locked down on 3 Dec 2026 (`20261203_lock_down_rls.sql`, rollback file alongside): candidates and internal tables are service-role only; the public key can read only published jobs/job sections and a candidate's own row.

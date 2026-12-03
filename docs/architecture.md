@@ -21,8 +21,16 @@ Recruiter/AM inbox        ◀─────────────────
 ## Where the candidate view comes from
 `lib/card/client-card.ts` (identical copy of admin's `lib/client-card.ts`; a test fails on drift) turns internal screening data into the only shape a client sees. Admin freezes it into `shortlist_share_candidates.client_card` when sharing; for older shares without a card, `lib/card/client-card-loader.ts` builds it on read (not saved).
 
-## Caching
-Upstash Redis, versioned per client: `emp:{clientId}:ver` is bumped on every move, view, undo; keys `emp:{clientId}:v{n}:roles` and `:board:{jobId}` (60 s TTL). Redis down → reads go straight to Postgres (cache never throws).
+## Reads (one round-trip each)
+- Home: `public.portal_roles(client, contact)` — stage counts, oldest wait, new since this contact's last visit.
+- Board: `public.portal_board(client, job)` — latest row per candidate with a slim `summary` (no transcripts) and interview state.
+- Profile: `GET /api/candidates/[id]/card` — the full card, prefetched on hover/focus.
+Both functions are callable by the service role only.
+
+## Caching (Upstash Redis; never required — Redis down means straight to Postgres)
+- Versioned entries `emp:{client}:{key}` = `{v, d}`; `emp:{client}:ver` is bumped on moves, views, undo. One `MGET` reads version + entry. Keys: `roles:{contact}`, `activity`, `board:{job}` (60 s).
+- Card: `emp:card:{shareCandidateId}` = `{clientId, card}` (10 min); owner checked on every read; admin deletes it when it rebuilds a card.
+- Viewer: `emp:viewer:{contact}:v{session_version}` (30 s); admin bumps `session_version` on revoke, so sign-out is immediate.
 
 ## Writes and consistency
 - Moves use optimistic concurrency (`update … where status = <read status>`); a stale screen gets a 409 naming who changed it.
