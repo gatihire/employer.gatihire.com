@@ -95,3 +95,12 @@ test("cross-site writes are blocked by middleware", async () => {
   assert.equal((await middleware(mk(null)))?.status, 403)
   assert.notEqual((await middleware(mk("https://employer.gatihire.com")))?.status, 403)
 })
+
+test("login next= only allows same-site paths", async () => {
+  const src = (await import("node:fs")).readFileSync("app/login/page.tsx", "utf8")
+  const re = new RegExp(src.match(/\/(\^\\\/\(\?!\[\\\/\\\\\]\))\//)![1])
+  assert.ok(re.test("/roles/x"))
+  assert.ok(!re.test("//evil.com"))
+  assert.ok(!re.test("/\\evil.com"))
+  assert.ok(!re.test("https://evil.com"))
+})
