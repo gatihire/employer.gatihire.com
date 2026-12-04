@@ -8,7 +8,8 @@ import { factValue, noticeDays } from "@/lib/summary"
 import { MATCH, keyFacts, prettyName, statusLine, whyLine } from "@/lib/candidate-ui"
 import TopBar from "./TopBar"
 import CandidateModal from "./CandidateModal"
-import MoveDialog from "./MoveDialog"
+import MoveDialog, { type MoveSubmit } from "./MoveDialog"
+import { fmtIst } from "@/lib/interview"
 import { useCardCache } from "./useCardCache"
 
 type Pending = { ids: string[]; to: Stage }
@@ -244,7 +245,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
     setPending({ ids: movable, to })
   }
 
-  const submitMove = async (v: { reason: string | null; note: string; slots: { start: string }[] }) => {
+  const submitMove = async (v: MoveSubmit) => {
     if (!pending) return
     const { ids, to } = pending
     const before = new Map(ids.map((id) => [id, byId.get(id)!]))
@@ -256,7 +257,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
     try {
       const single = ids.length === 1
       const res = single
-        ? await fetch(`/api/candidates/${ids[0]}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, reason: v.reason, note: v.note || null, slots: v.slots, expected: before.get(ids[0])!.status }) })
+        ? await fetch(`/api/candidates/${ids[0]}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, reason: v.reason, note: v.note || null, slots: v.slots, interview: v.interview, expected: before.get(ids[0])!.status }) })
         : await fetch(`/api/candidates/bulk`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, to, reason: v.reason, note: v.note || null }) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.error || "Couldn't save that change.")
@@ -278,6 +279,16 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
     } finally {
       setBusy(false)
     }
+  }
+
+  // Moving someone with a booked interview out of the interview stages cancels it — say so first.
+  const cancelWarning = (p: Pending) => {
+    if (p.to !== "rejected" && p.to !== "on_hold") return null
+    const booked = p.ids.map((id) => byId.get(id)).filter((c) => c?.interview?.status === "confirmed" && c.interview.chosen_slot?.start && Date.parse(c.interview.chosen_slot.start) > Date.now())
+    if (!booked.length) return null
+    return booked.length === 1
+      ? `This cancels the interview on ${fmtIst(booked[0]!.interview!.chosen_slot!.start)}. GatiHire will tell the candidate.`
+      : `This cancels ${booked.length} booked interviews. GatiHire will tell the candidates.`
   }
 
   const undo = async (id: string) => {
@@ -407,11 +418,12 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
           onPrev={openIdx > 0 ? () => openCandidate(visible[openIdx - 1].id, false) : null}
           onNext={openIdx >= 0 && openIdx < visible.length - 1 ? () => openCandidate(visible[openIdx + 1].id, false) : null}
           onUndo={() => undo(open.id)}
+          onChanged={() => void refresh()}
         />
       ) : null}
 
       {pending ? (
-        <MoveDialog to={pending.to} names={pending.ids.map((id) => prettyName(byId.get(id)?.summary.headline.name || "Candidate"))} busy={busy} error={null} onCancel={() => setPending(null)} onSubmit={submitMove} />
+        <MoveDialog to={pending.to} names={pending.ids.map((id) => prettyName(byId.get(id)?.summary.headline.name || "Candidate"))} busy={busy} error={null} warning={cancelWarning(pending)} onCancel={() => setPending(null)} onSubmit={submitMove} />
       ) : null}
 
       <div className="sr-only" aria-live="polite">{live}</div>

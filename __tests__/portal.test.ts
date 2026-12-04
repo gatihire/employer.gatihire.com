@@ -51,8 +51,15 @@ test("move request validation", async () => {
   assert.ok("error" in parseMove({ to: "withdrawn" }), "clients can't withdraw")
   const ok = parseMove({ to: "rejected", reason: "skill_gap", note: " x ".repeat(400) })
   assert.ok(!("error" in ok) && ok.note!.length <= 500)
-  const iv = parseMove({ to: "interview_r1", slots: [{ start: "2000-01-01T10:00:00Z" }, { start: new Date(Date.now() + 86400_000).toISOString() }] })
-  assert.ok(!("error" in iv) && iv.slots.length === 1, "past slots dropped")
+  // Interview requests: a bad time is refused with a reason (not silently dropped).
+  assert.match((parseMove({ to: "interview_r1", slots: [{ start: "2000-01-01T10:00:00Z" }] }) as any).error, /3 hours/)
+  assert.ok("error" in parseMove({ to: "interview_r1", slots: [] }), "needs a time or 'suggest'")
+  const suggest = parseMove({ to: "interview_r1", interview: { suggest: true, mode: "phone" } })
+  assert.ok(!("error" in suggest) && suggest.interview?.suggest && suggest.interview.mode === "phone" && suggest.slots.length === 0)
+  const { istToIso } = await import("../lib/interview")
+  const d = new Date(Date.now() + 2 * 86400_000 + 330 * 60_000).toISOString().slice(0, 10)
+  const iv = parseMove({ to: "interview_r1", slots: [{ start: istToIso(d, "11:00") }], interview: { mode: "zoom??" } })
+  assert.ok(!("error" in iv) && iv.slots.length === 1 && iv.interview?.mode === "video", "unknown mode falls back to video")
 })
 
 test("client card logic matches admin's copy", () => {
@@ -123,4 +130,21 @@ test("home to-do: plain words, most urgent first", async () => {
   assert.match(todo[1].detail, /oldest shared 3 days ago/)
   const { STAGE_LABEL } = await import("../lib/stages")
   assert.ok(!Object.values(STAGE_LABEL).some((l) => /R1|R2|Rejected|Shortlisted/.test(l)), "no internal jargon in client labels")
+})
+
+test("interview times: IST entry, working hours, lead time, max 3", async () => {
+  const { istToIso, validateSlots, slotProblem, buildIcs, timeOptions } = await import("../lib/interview")
+  const now = Date.parse("2026-12-04T04:30:00Z") // 10:00 IST
+  assert.equal(istToIso("2026-12-05", "15:30"), "2026-12-05T10:00:00.000Z")
+  assert.match(slotProblem(istToIso("2026-12-04", "11:00")!, now)!, /3 hours/)
+  assert.match(slotProblem(istToIso("2026-12-05", "21:00")!, now)!, /9 am and 8 pm/)
+  assert.equal(slotProblem(istToIso("2026-12-05", "20:00")!, now), null)
+  const four = ["10:00", "11:00", "12:00", "13:00"].map((t) => ({ start: istToIso("2026-12-06", t) }))
+  assert.ok("error" in validateSlots(four, now))
+  const ok = validateSlots([four[1], four[0], four[0]], now)
+  assert.ok("slots" in ok && ok.slots.length === 2 && ok.slots[0].start < ok.slots[1].start)
+  assert.ok("error" in validateSlots([{ start: "nonsense" }], now))
+  assert.equal(timeOptions()[0], "09:00"); assert.equal(timeOptions().at(-1), "20:00")
+  const ics = buildIcs({ uid: "x", start: "2026-12-05T10:00:00.000Z", durationMin: 45, title: "Interview: Ravi, Fleet Manager", description: "Line 1\nLine 2", location: null, organizerEmail: "r@g.com" })
+  assert.match(ics, /DTSTART:20261205T100000Z/); assert.match(ics, /DTEND:20261205T104500Z/); assert.match(ics, /SUMMARY:Interview: Ravi\\, Fleet Manager/); assert.match(ics, /\r\n$/)
 })

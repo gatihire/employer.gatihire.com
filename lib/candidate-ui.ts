@@ -46,10 +46,18 @@ export function statusLine(c: BoardCandidate): { text: string; tone: Tone } {
         const past = new Date(iv.chosen_slot.start).getTime() + 60 * 60_000 < Date.now()
         return past ? { text: `${round} done · tell us how it went`, tone: "you" } : { text: `${round} · ${fmtWhen(iv.chosen_slot.start)}`, tone: "ok" }
       }
-      if (iv?.status === "reschedule_requested") return { text: `${round} · candidate needs other times`, tone: "you" }
+      if (iv?.status === "reschedule_requested") {
+        if (iv.outcome === "candidate_no_show") return { text: `${round} · candidate missed it — try again or close`, tone: "you" }
+        return { text: iv.reschedule_by === "client" ? `${round} · pick new times` : `${round} · candidate needs other times`, tone: "you" }
+      }
+      if (iv?.status === "needs_scheduling" && iv.offered_slots?.length) return { text: `${round} · GatiHire offered times — pick one`, tone: "you" }
+      if (iv?.status === "needs_scheduling") return { text: `${round} · GatiHire will suggest times`, tone: "gh" }
+      if (iv?.status === "completed") return { text: `${round} done`, tone: "ok" }
       return { text: `${round} · GatiHire is confirming a time`, tone: "gh" }
     }
     case "offer":
+      if (c.offerResponse === "accepted") return { text: `Offer accepted${c.joiningDate ? ` · joins ${fmtDate(c.joiningDate)}` : ""}`, tone: "ok" }
+      if (c.offerResponse === "declined") return { text: "Offer declined", tone: "bad" }
       return { text: "Offer · tell us if they accept", tone: "you" }
     case "rejected": {
       const r = c.reason ? REJECT_REASONS.find((x) => x.id === c.reason)?.label : null

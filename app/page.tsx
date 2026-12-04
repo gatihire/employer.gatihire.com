@@ -1,8 +1,8 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { getViewer, otherCompanies } from "@/lib/auth/viewer"
-import { listInterviews, listRoles, recentActivity, type ActivityItem, type ClientInterview, type RoleSummary } from "@/lib/data"
-import { buildTodo, daysSince, fmtWhen, roundName, upcoming, waitingOnGatiHire } from "@/lib/home"
+import { listInterviews, listRoles, pendingOffers, recentActivity, type ActivityItem, type ClientInterview, type RoleSummary } from "@/lib/data"
+import { buildTodo, daysSince, fmtWhen, offerTodo, roundName, upcoming, waitingOnGatiHire } from "@/lib/home"
 import { REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
 import TopBar from "@/components/TopBar"
 import HowItWorks from "@/components/HowItWorks"
@@ -131,19 +131,21 @@ export default async function Home() {
   let roles: RoleSummary[] = []
   let activity: ActivityItem[] = []
   let interviews: ClientInterview[] = []
+  let offers: Awaited<ReturnType<typeof pendingOffers>> = []
   let others: { contactId: string; clientName: string }[] = []
   let failed = false
   try {
-    ;[roles, activity, interviews, others] = await Promise.all([
+    ;[roles, activity, interviews, others, offers] = await Promise.all([
       listRoles(viewer.clientId, viewer.contactId),
       recentActivity(viewer.clientId),
       listInterviews(viewer.clientId),
       otherCompanies(viewer),
+      pendingOffers(viewer.clientId),
     ])
   } catch {
     failed = true
   }
-  const todo = buildTodo(roles, interviews)
+  const todo = [...buildTodo(roles, interviews), ...offers.map((o) => offerTodo(o))].sort((a, b) => b.weight - a.weight)
   const next = upcoming(interviews)
   const waiting = waitingOnGatiHire(interviews)
   const first = viewer.name.split(" ")[0]
@@ -180,7 +182,7 @@ export default async function Home() {
                   <ul className="pt-list">
                     {todo.map((t, i) => (
                       <li key={i} className="pt-todo">
-                        <span className={`pt-todo-ic${t.kind === "review" ? "" : " iv"}`} aria-hidden>{t.kind === "review" ? "✓" : t.kind === "feedback" ? "★" : "⟳"}</span>
+                        <span className={`pt-todo-ic${t.kind === "review" ? "" : " iv"}`} aria-hidden>{t.kind === "review" ? "✓" : t.kind === "feedback" ? "★" : t.kind === "offer" ? "₹" : "⟳"}</span>
                         <span className="pt-todo-t">{t.title}</span>
                         <Link className="pt-btn primary" href={t.href}>{t.cta}</Link>
                         <span className="pt-todo-d">{t.detail}</span>

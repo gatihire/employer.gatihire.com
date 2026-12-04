@@ -32,10 +32,14 @@ export interface RoleSummary {
 }
 
 export interface InterviewState {
+  id?: string
   status: string
   round: number
   chosen_slot: { start: string } | null
   proposed_slots: { start: string }[]
+  offered_slots?: { start: string }[]
+  outcome?: string | null
+  reschedule_by?: string | null
 }
 
 export interface BoardCandidate {
@@ -53,6 +57,9 @@ export interface BoardCandidate {
   cardBuiltAt: string | null
   hrNote: string | null
   interview: InterviewState | null
+  /** Set once the client tells us about an offer. */
+  offerResponse?: "accepted" | "declined" | null
+  joiningDate?: string | null
   summary: CardSummary
 }
 
@@ -225,6 +232,24 @@ async function loadBoard(clientId: string, jobId: string): Promise<Omit<BoardDat
       }
     }
 
+    // Latest live interview per candidate (with offered times and outcome) and offer answers.
+    const ids = (rows as any[]).map((r) => String(r.id))
+    const [{ data: ivs }, { data: offers }] = await Promise.all([
+      supabaseAdmin
+        .from("client_interviews")
+        .select("id, share_candidate_id, round, status, chosen_slot, proposed_slots, offered_slots, outcome, reschedule_by, created_at")
+        .in("share_candidate_id", ids)
+        .neq("status", "cancelled")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin.from("shortlist_share_candidates").select("id, offer_response, joining_date").in("id", ids).not("offer_response", "is", null),
+    ])
+    const ivBy = new Map<string, InterviewState>()
+    for (const x of (ivs || []) as any[]) {
+      if (ivBy.has(x.share_candidate_id)) continue
+      ivBy.set(x.share_candidate_id, { id: x.id, status: x.status, round: Number(x.round || 1), chosen_slot: x.chosen_slot || null, proposed_slots: x.proposed_slots || [], offered_slots: x.offered_slots || [], outcome: x.outcome || null, reschedule_by: x.reschedule_by || null })
+    }
+    const offerBy = new Map(((offers || []) as any[]).map((o) => [String(o.id), o]))
+
     const verdictRank: Record<string, number> = { strong_fit: 0, good_fit: 1, possible_fit: 2, not_fit: 3 }
     const candidates: BoardCandidate[] = (rows as any[])
       .filter((r) => r.summary)
@@ -242,7 +267,9 @@ async function loadBoard(clientId: string, jobId: string): Promise<Omit<BoardDat
         undoUntil: r.undo_until,
         cardBuiltAt: r.card_built_at,
         hrNote: r.hr_note,
-        interview: r.interview || null,
+        interview: ivBy.get(String(r.id)) || r.interview || null,
+        offerResponse: offerBy.get(String(r.id))?.offer_response ?? null,
+        joiningDate: offerBy.get(String(r.id))?.joining_date ?? null,
         summary: r.summary as CardSummary,
       }))
       .sort(
@@ -317,10 +344,11 @@ export type MoveInput = {
   reason?: string | null
   note?: string | null
   slots?: { start: string; end?: string }[]
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean } | null
 }
 
 export type MoveResult =
-  | { ok: true; status: Stage; undoUntil: string; appFrom: string | null; appTo: string | null; interviewId: string | null }
+  | { ok: true; status: Stage; undoUntil: string; appFrom: string | null; appTo: string | null; interviewId: string | null; cancelledInterviews: number }
   | { ok: false; code: 404 | 409 | 400; error: string; status?: Stage }
 
 export async function moveCandidate(
@@ -375,23 +403,43 @@ export async function moveCandidate(
     }
   }
 
-  // Preferred interview slots.
+  // Interview request: the client's times (proposed) or "GatiHire, suggest times" (needs_scheduling).
   let interviewId: string | null = null
-  if ((input.to === "interview_r1" || input.to === "interview_r2") && input.slots?.length) {
-    const { data: iv } = await supabaseAdmin
+  if (input.to === "interview_r1" || input.to === "interview_r2") {
+    const iv = input.interview
+    const { data: created } = await supabaseAdmin
       .from("client_interviews")
       .insert({
         share_candidate_id: row.id,
         client_id: viewer.clientId,
         round: input.to === "interview_r2" ? 2 : 1,
-        proposed_slots: input.slots,
+        mode: iv?.mode || "video",
+        location_or_link: iv?.location ?? null,
+        interviewer_name: iv?.interviewer ?? null,
+        proposed_slots: input.slots || [],
         note: input.note || null,
-        status: "needs_scheduling",
+        status: input.slots?.length ? "proposed" : "needs_scheduling",
+        requested_by_contact_id: viewer.contactId,
         created_by: viewer.email,
       })
       .select("id")
       .single()
-    interviewId = iv?.id ?? null
+    interviewId = created?.id ?? null
+  }
+  // Leaving the interview stages: open or upcoming interviews are off.
+  let cancelled: { id: string; status: string }[] = []
+  if (input.to === "rejected" || input.to === "on_hold" || input.to === "offer") {
+    const { data: open } = await supabaseAdmin
+      .from("client_interviews")
+      .select("id, status, chosen_slot")
+      .eq("share_candidate_id", row.id)
+      .in("status", ["proposed", "needs_scheduling", "reschedule_requested", "confirmed"])
+    cancelled = ((open || []) as any[])
+      .filter((x) => x.status !== "confirmed" || (x.chosen_slot?.start && Date.parse(x.chosen_slot.start) > Date.now()))
+      .map((x) => ({ id: x.id, status: x.status }))
+    if (cancelled.length) {
+      await supabaseAdmin.from("client_interviews").update({ status: "cancelled", handled_at: null }).in("id", cancelled.map((x) => x.id))
+    }
   }
 
   await logEvent({
@@ -401,10 +449,10 @@ export async function moveCandidate(
     type: `moved:${input.to}`,
     shareCandidateId: row.id,
     shareId: share?.id,
-    meta: { from, to: input.to, reason: input.reason ?? null, note: input.note ?? null, slots: input.slots ?? [], appFrom, appTo, interviewId },
+    meta: { from, to: input.to, reason: input.reason ?? null, note: input.note ?? null, slots: input.slots ?? [], appFrom, appTo, interviewId, cancelled },
   }).catch(() => {})
   await bumpVersion(viewer.clientId)
-  return { ok: true, status: input.to, undoUntil, appFrom, appTo, interviewId }
+  return { ok: true, status: input.to, undoUntil, appFrom, appTo, interviewId, cancelledInterviews: cancelled.length }
 }
 
 /** Reverts the last move within 10 minutes, including the admin stage and any slots it created. */
@@ -438,6 +486,10 @@ export async function undoMove(viewer: { clientId: string; contactId: string; em
     await supabaseAdmin.from("applications").update({ status: meta.appFrom }).eq("id", row.application_id).eq("status", meta.appTo)
   }
   if (meta.interviewId) await supabaseAdmin.from("client_interviews").update({ status: "cancelled" }).eq("id", meta.interviewId)
+  // Restore interviews the move had cancelled.
+  for (const x of (meta.cancelled || []) as { id: string; status: string }[]) {
+    await supabaseAdmin.from("client_interviews").update({ status: x.status }).eq("id", x.id).eq("status", "cancelled")
+  }
 
   await logEvent({ clientId: viewer.clientId, contactId: viewer.contactId, actorEmail: viewer.email, type: "undo", shareCandidateId: row.id, shareId: share?.id, meta: { restored: row.previous_status, undid: row.status } }).catch(() => {})
   await bumpVersion(viewer.clientId)
@@ -457,6 +509,8 @@ export interface ClientInterview {
   mode: string | null
   status: string
   proposedSlots: { start: string }[]
+  offeredSlots: { start: string }[]
+  rescheduleBy: string | null
   chosenStart: string | null
   location: string | null
   interviewer: string | null
@@ -470,7 +524,7 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
   return versioned(clientId, "interviews", 60, async () => {
     const { data, error } = await supabaseAdmin
       .from("client_interviews")
-      .select("id, share_candidate_id, round, mode, status, proposed_slots, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
+      .select("id, share_candidate_id, round, mode, status, proposed_slots, offered_slots, reschedule_by, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
       .eq("client_id", clientId)
       .neq("status", "cancelled")
       .gte("created_at", new Date(Date.now() - 90 * 86400_000).toISOString())
@@ -498,6 +552,8 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
         mode: r.mode || null,
         status: String(r.status),
         proposedSlots: Array.isArray(r.proposed_slots) ? r.proposed_slots : [],
+        offeredSlots: Array.isArray(r.offered_slots) ? r.offered_slots : [],
+        rescheduleBy: r.reschedule_by || null,
         chosenStart: r.chosen_slot?.start || null,
         location: r.location_or_link || null,
         interviewer: r.interviewer_name || null,
@@ -507,5 +563,88 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
       })
     }
     return out
+  })
+}
+
+// ── one candidate's interviews (modal timeline + client actions) ───────────
+
+export interface InterviewDetail {
+  id: string
+  round: number
+  mode: string | null
+  status: string
+  proposedSlots: { start: string }[]
+  offeredSlots: { start: string }[]
+  chosenStart: string | null
+  location: string | null
+  interviewer: string | null
+  note: string | null
+  outcome: string | null
+  outcomeNote: string | null
+  rescheduleBy: string | null
+  rescheduleReason: string | null
+  createdAt: string
+  confirmedAt: string | null
+  createdBy: string | null
+}
+
+const IV_COLS = "id, round, mode, status, proposed_slots, offered_slots, chosen_slot, location_or_link, interviewer_name, note, outcome, outcome_note, reschedule_by, reschedule_reason, created_at, confirmed_at, created_by, duration_min"
+
+function toDetail(r: any): InterviewDetail {
+  return {
+    id: r.id,
+    round: Number(r.round || 1),
+    mode: r.mode || null,
+    status: String(r.status),
+    proposedSlots: Array.isArray(r.proposed_slots) ? r.proposed_slots : [],
+    offeredSlots: Array.isArray(r.offered_slots) ? r.offered_slots : [],
+    chosenStart: r.chosen_slot?.start || null,
+    location: r.location_or_link || null,
+    interviewer: r.interviewer_name || null,
+    note: r.note || null,
+    outcome: r.outcome || null,
+    outcomeNote: r.outcome_note || null,
+    rescheduleBy: r.reschedule_by || null,
+    rescheduleReason: r.reschedule_reason || null,
+    createdAt: r.created_at,
+    confirmedAt: r.confirmed_at || null,
+    createdBy: r.created_by || null,
+  }
+}
+
+export async function candidateInterviews(clientId: string, shareCandidateId: string): Promise<InterviewDetail[] | null> {
+  const owned = await getOwned(clientId, shareCandidateId)
+  if (!owned) return null
+  const { data } = await supabaseAdmin.from("client_interviews").select(IV_COLS).eq("share_candidate_id", shareCandidateId).order("created_at", { ascending: true })
+  return (data || []).map(toDetail)
+}
+
+/** The interview the client is acting on (latest, not cancelled). */
+export async function currentInterview(shareCandidateId: string) {
+  const { data } = await supabaseAdmin
+    .from("client_interviews")
+    .select(`${IV_COLS}, client_id, share_candidate_id`)
+    .eq("share_candidate_id", shareCandidateId)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return data as any
+}
+
+/** Offers made by this client with no accepted/declined answer yet. */
+export async function pendingOffers(clientId: string) {
+  return versioned(clientId, "offers", 60, async () => {
+    const { data } = await supabaseAdmin
+      .from("shortlist_share_candidates")
+      .select("id, name, decided_at, shortlist_shares!inner(job_id, client_id, jobs:job_id (title))")
+      .eq("shortlist_shares.client_id", clientId)
+      .eq("status", "offer")
+      .is("offer_response", null)
+      .limit(50)
+    return ((data || []) as any[]).map((r) => {
+      const share = one(r.shortlist_shares)
+      return { id: String(r.id), candidate: r.name || "Candidate", decidedAt: r.decided_at as string | null, jobId: String(share?.job_id || ""), jobTitle: String(one(share?.jobs)?.title || "Role").trim() }
+    })
   })
 }

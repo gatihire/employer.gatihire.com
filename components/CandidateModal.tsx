@@ -6,6 +6,7 @@ import type { ClientCard } from "@/lib/card/client-card"
 import { ALLOWED_MOVES, MOVE_VERB, REJECT_REASONS, type Stage } from "@/lib/stages"
 import { MATCH, ago, fmtDate, fmtWhen, initials, prettyName, statusLine } from "@/lib/candidate-ui"
 import ResumeModal from "./ResumeModal"
+import InterviewPanel from "./InterviewPanel"
 
 const EVIDENCE: Record<string, string> = {
   verified: "Confirmed", partial: "Partly", contradicted: "Didn't match", not_answered: "No clear answer", declined: "Declined to say", not_asked: "Not covered",
@@ -24,7 +25,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 export default function CandidateModal({
-  c, card, position, onClose, onMove, onPrev, onNext, onUndo,
+  c, card, position, onClose, onMove, onPrev, onNext, onUndo, onChanged,
 }: {
   c: BoardCandidate
   card: ClientCard | null
@@ -34,8 +35,10 @@ export default function CandidateModal({
   onPrev: (() => void) | null
   onNext: (() => void) | null
   onUndo?: () => void
+  onChanged?: () => void
 }) {
-  const [tab, setTab] = useState<Tab>("overview")
+  const startTab = (): Tab => (c.status === "interview_r1" || c.status === "interview_r2" || c.status === "offer" ? "interviews" : "overview")
+  const [tab, setTab] = useState<Tab>(startTab)
   const [resume, setResume] = useState(false)
   const [q, setQ] = useState("")
   const [hit, setHit] = useState<number | null>(null)
@@ -43,7 +46,7 @@ export default function CandidateModal({
   const ref = useRef<HTMLDivElement>(null)
   const moves = ALLOWED_MOVES[c.status] || []
 
-  useEffect(() => { setTab("overview"); setQ(""); setHit(null) }, [c.id])
+  useEffect(() => { setTab(startTab()); setQ(""); setHit(null) }, [c.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { ref.current?.focus() }, [c.id])
 
   // Esc · J/K or ←/→ · I interview · R not a fit · H hold · focus stays inside.
@@ -171,7 +174,7 @@ export default function CandidateModal({
           {/* right: the evidence */}
           <section className="pt-main">
             <div className="pt-mtabs" role="tablist">
-              {([["overview", "Overview"], ["resume", "Résumé"], ["call", "Screening call"], ["interviews", "Interviews"]] as [Tab, string][]).map(([id, label]) => (
+              {([["overview", "Overview"], ["resume", "Résumé"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"]] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => (id === "call" ? openCall() : setTab(id))}>{label}</button>
               ))}
             </div>
@@ -300,15 +303,7 @@ export default function CandidateModal({
                   </>
                 ) : <div className="pt-banner gh">This candidate wasn&apos;t screened by a call.</div>
               ) : (
-                <section className="pt-section">
-                  <h3 className="pt-h3">Interviews</h3>
-                  {c.interview ? (
-                    <ol className="pt-timeline">
-                      <li className="done"><div><div className="pt-strong">You asked for a {c.interview.round >= 2 ? "second" : "first"} interview</div>{c.interview.proposed_slots?.length ? <div className="pt-small">Your times: {c.interview.proposed_slots.map((s) => fmtWhen(s.start)).join(" · ")}</div> : <div className="pt-small">GatiHire will suggest times</div>}</div></li>
-                      <li className={c.interview.status === "confirmed" ? "done" : "now"}><div><div className="pt-strong">{c.interview.status === "confirmed" && c.interview.chosen_slot?.start ? `Confirmed for ${fmtWhen(c.interview.chosen_slot.start)} (IST)` : c.interview.status === "reschedule_requested" ? "The candidate can't make those times" : "GatiHire is confirming a time with the candidate"}</div></div></li>
-                    </ol>
-                  ) : <p className="pt-sub">No interviews yet. Choose <b>Interview</b> to suggest times — GatiHire confirms one with the candidate.</p>}
-                </section>
+                <InterviewPanel c={c} name={head.name} onMove={onMove} onChanged={onChanged || (() => {})} />
               )}
             </div>
           </section>

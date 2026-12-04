@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const parsed = parseMove(await req.json().catch(() => ({})))
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
-  const result = await moveCandidate(viewer, params.id, parsed, parsed.expected)
+  const result = await moveCandidate(viewer, params.id, { ...parsed, interview: parsed.interview }, parsed.expected)
   if (!result.ok) return NextResponse.json({ error: result.error, status: result.status }, { status: result.code })
 
   const owned = await getOwned(viewer.clientId, params.id)
@@ -27,6 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     reason: parsed.reason,
     note: parsed.note,
     slots: parsed.slots,
+    interview: parsed.interview,
   }).catch(() => {})
   return NextResponse.json(result)
 }

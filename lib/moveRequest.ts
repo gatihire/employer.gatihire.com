@@ -1,24 +1,42 @@
 import "server-only"
 import { REJECT_REASON_IDS, type Stage } from "@/lib/stages"
+import { MODES, validateSlots } from "@/lib/interview"
 
 const STAGES: Stage[] = ["pending", "interview_r1", "interview_r2", "offer", "rejected", "on_hold", "withdrawn"]
 
 /** Validates a move request body. Returns an error message or the clean input. */
-export function parseMove(body: any): { error: string } | { to: Stage; reason: string | null; note: string | null; slots: { start: string; end?: string }[]; expected: Stage | null } {
+export interface InterviewRequest {
+  mode: string
+  location: string | null
+  interviewer: string | null
+  /** The client asked GatiHire to suggest times. */
+  suggest: boolean
+}
+
+export function parseMove(body: any): { error: string } | { to: Stage; reason: string | null; note: string | null; slots: { start: string; end?: string }[]; expected: Stage | null; interview: InterviewRequest | null } {
   const to = String(body?.to || "") as Stage
   if (!STAGES.includes(to) || to === "pending" || to === "withdrawn") return { error: "Choose where to move the candidate." }
   const reason = to === "rejected" ? String(body?.reason || "") : null
   if (to === "rejected" && !REJECT_REASON_IDS.includes(reason || "")) return { error: "Pick a reason for rejecting." }
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) || null : null
-  const now = Date.now()
-  const slots = (Array.isArray(body?.slots) ? body.slots : [])
-    .map((s: any) => ({ start: String(s?.start || ""), end: s?.end ? String(s.end) : undefined }))
-    .filter((s: any) => {
-      const t = Date.parse(s.start)
-      // Future, within 60 days.
-      return Number.isFinite(t) && t > now && t < now + 60 * 86400_000
-    })
-    .slice(0, 5)
+  const isInterview = to === "interview_r1" || to === "interview_r2"
+  let slots: { start: string }[] = []
+  let interview: InterviewRequest | null = null
+  if (isInterview) {
+    const iv = body?.interview || {}
+    const suggest = iv.suggest === true
+    const v = validateSlots(body?.slots)
+    if ("error" in v) return { error: v.error }
+    slots = v.slots
+    if (!suggest && !slots.length) return { error: "Give at least one time, or ask GatiHire to suggest times." }
+    const mode = MODES.some((m) => m.id === iv.mode) ? String(iv.mode) : "video"
+    interview = {
+      mode,
+      location: typeof iv.location === "string" ? iv.location.trim().slice(0, 300) || null : null,
+      interviewer: typeof iv.interviewer === "string" ? iv.interviewer.trim().slice(0, 120) || null : null,
+      suggest,
+    }
+  }
   const expected = typeof body?.expected === "string" && STAGES.includes(body.expected) ? (body.expected as Stage) : null
-  return { to, reason, note, slots, expected }
+  return { to, reason, note, slots, expected, interview }
 }
