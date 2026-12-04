@@ -17,6 +17,8 @@ const securityHeaders = [
       "media-src 'self' https://*.supabase.co",
       "font-src 'self'",
       "connect-src 'self'",
+      // pdf.js renders résumés in a same-origin worker.
+      "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

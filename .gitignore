@@ -7,3 +7,4 @@ node_modules
 
 # Real client names — kept local, never pushed (repo is public)
 docs/client-contacts-needed.md
+.DS_Store

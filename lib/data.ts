@@ -443,3 +443,69 @@ export async function undoMove(viewer: { clientId: string; contactId: string; em
   await bumpVersion(viewer.clientId)
   return { ok: true as const, status: row.previous_status as Stage }
 }
+
+// ── interviews (Home: to-do, upcoming, waiting on GatiHire) ────────────────
+
+export interface ClientInterview {
+  id: string
+  shareCandidateId: string
+  candidate: string
+  candidateStatus: Stage
+  jobId: string
+  jobTitle: string
+  round: number
+  mode: string | null
+  status: string
+  proposedSlots: { start: string }[]
+  chosenStart: string | null
+  location: string | null
+  interviewer: string | null
+  outcome: string | null
+  createdAt: string
+  confirmedAt: string | null
+}
+
+/** Open and recent interviews for a client (latest per candidate+round). */
+export async function listInterviews(clientId: string): Promise<ClientInterview[]> {
+  return versioned(clientId, "interviews", 60, async () => {
+    const { data, error } = await supabaseAdmin
+      .from("client_interviews")
+      .select("id, share_candidate_id, round, mode, status, proposed_slots, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
+      .eq("client_id", clientId)
+      .neq("status", "cancelled")
+      .gte("created_at", new Date(Date.now() - 90 * 86400_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(200)
+    if (error) throw new Error(error.message)
+    const seen = new Set<string>()
+    const out: ClientInterview[] = []
+    for (const r of (data || []) as any[]) {
+      const key = `${r.share_candidate_id}:${r.round}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const sc = one(r.shortlist_share_candidates)
+      const share = sc && one(sc.shortlist_shares)
+      const job = share && one(share.jobs)
+      if (!sc || sc.status === "withdrawn" || sc.status === "rejected") continue
+      out.push({
+        id: r.id,
+        shareCandidateId: r.share_candidate_id,
+        candidate: sc.name || "Candidate",
+        candidateStatus: sc.status as Stage,
+        jobId: share?.job_id || "",
+        jobTitle: String(job?.title || "Role").trim(),
+        round: Number(r.round || 1),
+        mode: r.mode || null,
+        status: String(r.status),
+        proposedSlots: Array.isArray(r.proposed_slots) ? r.proposed_slots : [],
+        chosenStart: r.chosen_slot?.start || null,
+        location: r.location_or_link || null,
+        interviewer: r.interviewer_name || null,
+        outcome: r.outcome || null,
+        createdAt: r.created_at,
+        confirmedAt: r.confirmed_at || null,
+      })
+    }
+    return out
+  })
+}

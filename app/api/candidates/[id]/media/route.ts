@@ -47,7 +47,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       if (data?.signedUrl) url = data.signedUrl
     }
     void log("resume_opened")
-    return send(url)
+    if (redirect) return send(url)
+    const ext = (fileUrl.split("?")[0].match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase()
+    return NextResponse.json({ url, ext }, noStore)
   }
   return NextResponse.json({ error: "kind must be recording or resume" }, { status: 400 })
 }

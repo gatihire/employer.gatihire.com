@@ -104,3 +104,23 @@ test("login next= only allows same-site paths", async () => {
   assert.ok(!re.test("/\\evil.com"))
   assert.ok(!re.test("https://evil.com"))
 })
+
+test("résumé HTML is reduced to safe text structure", async () => {
+  const { sanitizeResumeHtml } = await import("../lib/sanitize")
+  const out = sanitizeResumeHtml(`<p onclick="x()">Hi<script>alert(1)</script></p><img src=x onerror=y><a href="javascript:alert(1)">bad</a><a href="https://ok.com">ok</a><style>p{}</style>`)
+  assert.equal(out, `<p>Hi</p><a>bad</a><a href="https://ok.com" target="_blank" rel="noopener noreferrer">ok</a>`)
+})
+
+test("home to-do: plain words, most urgent first", async () => {
+  const { buildTodo } = await import("../lib/home")
+  const now = Date.parse("2026-12-04T10:00:00Z")
+  const role: any = { jobId: "j", title: "Fleet Manager", location: "Delhi", counts: { pending: 3, on_hold: 0, interview_r1: 1, interview_r2: 0, offer: 0, rejected: 0, withdrawn: 0 }, total: 4, lastSharedAt: "2026-12-01T00:00:00Z", oldestPendingAt: "2026-12-01T00:00:00Z", newSinceVisit: 0, lastSeenAt: null }
+  const iv: any = { id: "i", shareCandidateId: "s", candidate: "Ravi Kumar", candidateStatus: "interview_r1", jobId: "j", jobTitle: "Fleet Manager", round: 1, mode: "video", status: "confirmed", proposedSlots: [], chosenStart: "2026-12-03T09:30:00Z", location: null, interviewer: null, outcome: null, createdAt: "2026-12-02T00:00:00Z", confirmedAt: null }
+  const todo = buildTodo([role], [iv], now)
+  assert.equal(todo[0].kind, "feedback")
+  assert.match(todo[0].title, /How did Ravi's first interview go\?/)
+  assert.equal(todo[1].title, "Review 3 candidates for Fleet Manager")
+  assert.match(todo[1].detail, /oldest shared 3 days ago/)
+  const { STAGE_LABEL } = await import("../lib/stages")
+  assert.ok(!Object.values(STAGE_LABEL).some((l) => /R1|R2|Rejected|Shortlisted/.test(l)), "no internal jargon in client labels")
+})

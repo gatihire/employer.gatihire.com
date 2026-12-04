@@ -53,16 +53,16 @@ export default function LoginForm({ defaultEmail, next }: { defaultEmail: string
             <h1 className="pt-h1" style={{ fontSize: 20 }}>Sign in to review candidates</h1>
             <p className="pt-sub" style={{ marginTop: 6 }}>Enter the email address registered with GatiHire (company or Gmail). We'll send you a 6-digit code — no password needed.</p>
           </div>
-          <label className="pt-label" htmlFor="email">Work email</label>
+          <label className="pt-label" htmlFor="email">Email</label>
           <input id="email" className="pt-input" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
-          {error ? <p className={noAccess ? "pt-sub" : "pt-err"} role="alert" style={noAccess ? { color: "var(--pt-text2)" } : undefined}>{error}</p> : null}
-          <button className="pt-btn dark" type="submit" disabled={busy} style={{ height: 42 }}>{busy ? "Sending…" : "Send code"}</button>
+          {error ? <p className={noAccess ? "pt-sub" : "pt-err"} role="alert" style={noAccess ? { color: "var(--ink2)" } : undefined}>{error}</p> : null}
+          <button className="pt-btn primary lg" type="submit" disabled={busy}>{busy ? "Sending…" : "Send code"}</button>
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); if (code.length === 6) verify(code) }} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div>
             <h1 className="pt-h1" style={{ fontSize: 20 }}>Check your email</h1>
-            <p className="pt-sub" style={{ marginTop: 6 }}>We sent a 6-digit code to <strong style={{ color: "var(--pt-text)" }}>{email}</strong>. It expires in 10 minutes.</p>
+            <p className="pt-sub" style={{ marginTop: 6 }}>We sent a 6-digit code to <strong style={{ color: "var(--ink)" }}>{email}</strong>. It expires in 10 minutes.</p>
           </div>
           <label className="pt-label" htmlFor="code">Code</label>
           <input
@@ -71,7 +71,7 @@ export default function LoginForm({ defaultEmail, next }: { defaultEmail: string
             aria-describedby="code-help"
           />
           {error ? <p className="pt-err" role="alert">{error}</p> : null}
-          <button className="pt-btn dark" type="submit" disabled={busy || code.length !== 6} style={{ height: 42 }}>{busy ? "Checking…" : "Sign in"}</button>
+          <button className="pt-btn primary lg" type="submit" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Sign in"}</button>
           <div id="code-help" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
             <button type="button" className="pt-btn sm ghost" onClick={() => { setStep("email"); setError(null) }}>Use another email</button>
             <button type="button" className="pt-btn sm ghost" disabled={resendIn > 0 || busy} onClick={requestCode}>{resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}</button>

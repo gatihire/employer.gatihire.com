@@ -4,23 +4,37 @@
  */
 export type Stage = "pending" | "interview_r1" | "interview_r2" | "offer" | "rejected" | "on_hold" | "withdrawn"
 
-/** Kanban columns, in order. on_hold and withdrawn live in "Shortlisted". */
-export const COLUMNS: { id: string; label: string; stages: Stage[] }[] = [
-  { id: "shortlisted", label: "Shortlisted", stages: ["pending", "on_hold", "withdrawn"] },
-  { id: "interview_r1", label: "Interview R1", stages: ["interview_r1"] },
-  { id: "interview_r2", label: "Interview R2", stages: ["interview_r2"] },
-  { id: "offer", label: "Offer", stages: ["offer"] },
-  { id: "rejected", label: "Rejected", stages: ["rejected"] },
+/**
+ * Plain-language stages. "R1/R2" never appears in the client UI.
+ * on_hold and withdrawn sit with "To review" on the board.
+ */
+export const COLUMNS: { id: string; label: string; help: string; stages: Stage[] }[] = [
+  { id: "shortlisted", label: "To review", help: "Shared by GatiHire. Decide: interview, hold, or not a fit.", stages: ["pending", "on_hold", "withdrawn"] },
+  { id: "interview_r1", label: "First interview", help: "GatiHire arranges the time with the candidate and confirms it with you.", stages: ["interview_r1"] },
+  { id: "interview_r2", label: "Second interview", help: "GatiHire arranges the time with the candidate and confirms it with you.", stages: ["interview_r2"] },
+  { id: "offer", label: "Offer", help: "Tell us once they accept or decline.", stages: ["offer"] },
+  { id: "rejected", label: "Not selected", help: "Your reasons help us send better candidates.", stages: ["rejected"] },
 ]
 
 export const STAGE_LABEL: Record<Stage, string> = {
   pending: "To review",
   on_hold: "On hold",
-  interview_r1: "Interview R1",
-  interview_r2: "Interview R2",
+  interview_r1: "First interview",
+  interview_r2: "Second interview",
   offer: "Offer",
-  rejected: "Rejected",
+  rejected: "Not selected",
   withdrawn: "No longer available",
+}
+
+/** The verb on a button that moves a candidate into a stage. */
+export const MOVE_VERB: Record<Stage, string> = {
+  pending: "Back to review",
+  on_hold: "Hold",
+  interview_r1: "Interview",
+  interview_r2: "Second interview",
+  offer: "Make offer",
+  rejected: "Not a fit",
+  withdrawn: "Withdraw",
 }
 
 /** Where a client may move a candidate from each stage. */
