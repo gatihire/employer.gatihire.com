@@ -147,3 +147,29 @@ Every résumé open, recording play and decision is logged.
 ## What each person never sees
 - **Client:** internal scores (coverage, CV-vs-call gap), call cost, retries, AI prompts, WhatsApp history, other clients' roles (they get "not available", never "forbidden").
 - **Candidate:** the client's name in automated messages for confidential roles; any client decision before HR contacts them.
+
+---
+
+## Interviews — who does what (v2, 4 Dec)
+
+**Happy path**
+1. **Client** → candidate → **Interview**: how (video / phone / in person), link or address, interviewer, and up to 3 times in IST (9 am–8 pm, at least 3 h ahead) — or "Ask GatiHire to suggest times". Card: *First interview · GatiHire is confirming a time*.
+2. **HR** → admin **Client updates** → *Needs action*: "Acme wants a first interview with Ravi — Tue 3 pm · Wed 11 am". **Copy message for candidate** → WhatsApp → candidate picks → **Confirm Wed 11 am**.
+3. **Client** gets "Interview confirmed: Ravi · Wed 11 am IST" with a calendar invite. Card: *First interview · Wed 11 am*. Admin interview board gets "Client round 1"; application → Interview.
+4. **Day before**: reminder email to the client; HR sees it in *Upcoming interviews* (copyable reminder for the candidate).
+5. **After**: Home to-do "How did Ravi's first interview go?" → **Next round** (round 2 request), **Make an offer**, **Not selected** (reason), **Candidate didn't join**, **We couldn't make it**. One feedback chase email after a day if nothing is given.
+6. **Offer** → client tells us **Accepted** (+ joining date; application → Hired) or **Declined** (+ reason). HR sees it in Client updates.
+
+**Unhappy paths**
+| Case | Client sees | HR sees / does |
+|---|---|---|
+| Candidate can't make any time | To-do "Ravi can't make those times — pick new ones" + email | Clicks **Candidate can't make any** (+ reason); item reappears when new times arrive |
+| Client asked GatiHire to suggest | "GatiHire will suggest times" → then "Pick a time" + email | **Offer times** (1–3) |
+| Client reschedules a confirmed interview | "GatiHire is confirming the new time" | Urgent "wants to reschedule" item |
+| Client marks not a fit / hold with an interview booked | Warning "This cancels the interview on Wed 11 am" | "Ravi's interview is off — tell the candidate" + copy message → Done |
+| Candidate no-show | "Ravi missed it — try again or close" | Urgent "call the candidate" → Done |
+| Client no-show | "Pick new times" | "Apologise to the candidate" → Done |
+| No feedback 3 days after | To-do stays on Home | "No feedback from client — call them" |
+| Time invalid (past, < 3 h, outside 9–8) | Inline reason, can't send | — |
+| Undo within 10 min | Request withdrawn; cancelled interviews restored | Item disappears |
+| Email to client fails | — | Toast + row says which address failed and why |

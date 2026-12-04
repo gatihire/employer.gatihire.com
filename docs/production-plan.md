@@ -40,3 +40,13 @@ Automated tests (slim board size, viewer cache invalidation, Origin check, optim
 | Share labels on pipeline cards, "N not yet shared" counter, jobs-list badge | ⏳ next |
 | Notify client of update / Pull back | ⏳ next |
 | Steps 6 (reminders, Today items) | ⏳ |
+
+## v2 (4 Dec)
+| Item | Status |
+|---|---|
+| A — light hiring-desk UI, plain-language stages, Home to-do, list-first role page, candidate modal, résumé in the portal (pdf.js; Word → text) | ✅ pushed (e4d030a) |
+| B — interview flow, client side (request, reschedule, pick offered time, feedback incl. no-shows, offer response, .ics) | ✅ pushed (b9577fd) |
+| B/C migration `20261206_interview_flow` | ✅ applied |
+| C — admin Client updates (needs action, upcoming, activity, badge) + HR actions with client emails and .ics | ✅ committed in admin (b3ec8c5), push pending approval |
+| Reminders — day-before interview, one feedback chase (in the 10:00 IST cron) | ✅ same admin commit |
+| WhatsApp to candidates (templates) | ⏳ copy-message for now |
