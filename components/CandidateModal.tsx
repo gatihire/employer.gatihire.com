@@ -5,7 +5,7 @@ import CallPlayer from "./CallPlayer"
 import { Fragment, useEffect, useRef, useState } from "react"
 import type { BoardCandidate } from "@/lib/data"
 import type { ClientCard } from "@/lib/card/client-card"
-import { ALLOWED_MOVES, MOVE_VERB, REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
+import { ALLOWED_MOVES, HOLD_REASONS, MOVE_VERB, REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
 import { ago, fmtDate, fmtWhen, initials, prettyName, statusLine } from "@/lib/candidate-ui"
 import { snapshot } from "@/lib/snapshot"
 import { FactChips, Signals } from "./Snapshot"
@@ -84,7 +84,7 @@ export default function CandidateModal({
   const facts = card?.facts || c.summary.facts
   const phone = card?.contact.phone ? digits(card.contact.phone) : null
   const st = statusLine(c)
-  const reason = c.reason ? REJECT_REASONS.find((r) => r.id === c.reason)?.label : null
+  const reason = c.reason ? (REJECT_REASONS.find((r) => r.id === c.reason) || HOLD_REASONS.find((r) => r.id === c.reason))?.label : null
   const forward = moves.filter((m) => m !== "rejected" && m !== "on_hold")
   const asked = card ? card.call.evidence.filter((e) => e.status !== "not_asked") : []
 
@@ -129,9 +129,6 @@ export default function CandidateModal({
               <FactChips s={snap} />
             </div>
             <div className="pt-hero2-act">
-              {phone ? <a className="pt-iconbtn lg" href={`tel:${phone}`} title={`Call ${card?.contact.phone}`} aria-label="Call"><Icon name="phone" /></a> : null}
-              {phone ? <a className="pt-iconbtn lg" href={`https://wa.me/${phone.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp"><Icon name="chat" /></a> : null}
-              {card?.contact.email ? <a className="pt-iconbtn lg" href={`mailto:${card.contact.email}`} title={card.contact.email} aria-label="Email"><Icon name="mail" /></a> : null}
               <button className="pt-btn sm" onClick={() => setResume(true)}>View CV</button>
             </div>
           </div>
@@ -155,8 +152,8 @@ export default function CandidateModal({
                       <p className="pt-brief-t">{card.brief.text}</p>
                       {card.brief.highlights.length || card.brief.watch.length ? (
                         <div className="pt-brief-cols">
-                          {card.brief.highlights.length ? <ul className="pt-brief-l ok">{card.brief.highlights.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
-                          {card.brief.watch.length ? <ul className="pt-brief-l check">{card.brief.watch.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
+                          {card.brief.highlights.length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Why consider</p><ul className="pt-brief-l ok">{card.brief.highlights.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                          {card.brief.watch.length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Ask in the interview</p><ul className="pt-brief-l check">{card.brief.watch.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
                         </div>
                       ) : null}
                     </section>
@@ -186,7 +183,7 @@ export default function CandidateModal({
                       {(card.resume_fit.pros || []).length || (card.resume_fit.gaps || []).length ? (
                         <div className="pt-brief-cols" style={{ marginTop: 4 }}>
                           {(card.resume_fit.pros || []).length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>On the CV</p><ul className="pt-brief-l ok">{(card.resume_fit.pros || []).slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
-                          {(card.resume_fit.gaps || []).length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Missing or unclear</p><ul className="pt-brief-l check">{(card.resume_fit.gaps || []).slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                          {(card.resume_fit.gaps || []).length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>To confirm in the interview</p><ul className="pt-brief-l check">{(card.resume_fit.gaps || []).slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
                         </div>
                       ) : null}
                     </div>

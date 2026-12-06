@@ -139,7 +139,12 @@ function Card({ c, lastSeenAt, active, menuOpen, onOpen, onMenu, onPick, onHover
 export default function Board({ initial, initialOpen, viewer }: { initial: BoardData; initialOpen: string | null; viewer: { name: string; clientName: string } }) {
   const [data, setData] = useState(initial)
   const [view, setView] = useState<View>("list")
-  const [tab, setTab] = useState(() => (initial.candidates.some((c) => c.status === "pending") ? "shortlisted" : "all"))
+  const [tab, setTab] = useState(() => {
+    // Opened from a link: start on the tab that holds that candidate, so "2 of 14" and Prev/Next work.
+    const linked = initialOpen ? initial.candidates.find((c) => c.id === initialOpen) : null
+    if (linked) return TABS.find((t) => t.stages?.includes(linked.status))?.id || "all"
+    return initial.candidates.some((c) => c.status === "pending") ? "shortlisted" : "all"
+  })
   const [openId, setOpenId] = useState<string | null>(initialOpen && initial.candidates.some((c) => c.id === initialOpen) ? initialOpen : null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [menuFor, setMenuFor] = useState<string | null>(null)

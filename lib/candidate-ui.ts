@@ -3,7 +3,7 @@
  * Pure; plain words, one status line per candidate.
  */
 import type { BoardCandidate } from "@/lib/data"
-import { REJECT_REASONS, STAGE_LABEL } from "@/lib/stages"
+import { HOLD_REASONS, REJECT_REASONS, STAGE_LABEL } from "@/lib/stages"
 import { factValue } from "@/lib/summary"
 
 const IST = "Asia/Kolkata"
@@ -38,7 +38,10 @@ export function statusLine(c: BoardCandidate): { text: string; tone: Tone } {
     case "pending":
       return { text: "Waiting for your decision", tone: "you" }
     case "on_hold":
-      return { text: `On hold${c.decidedBy ? ` · ${c.decidedBy.split(" ")[0]}` : ""}`, tone: "plain" }
+      {
+        const hr = c.reason ? HOLD_REASONS.find((x) => x.id === c.reason)?.label : null
+        return { text: `On hold${hr ? ` · ${hr.toLowerCase()}` : ""}${c.decidedBy ? ` · ${c.decidedBy.split(" ")[0]}` : ""}`, tone: "plain" }
+      }
     case "interview_r1":
     case "interview_r2": {
       const round = c.status === "interview_r2" ? "Second interview" : "First interview"

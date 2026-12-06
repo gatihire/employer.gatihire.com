@@ -10,8 +10,8 @@ export type Stage = "pending" | "interview_r1" | "interview_r2" | "offer" | "rej
  */
 export const COLUMNS: { id: string; label: string; help: string; stages: Stage[] }[] = [
   { id: "shortlisted", label: "To review", help: "Shared by GatiHire. Decide: interview, hold, or not a fit.", stages: ["pending", "on_hold", "withdrawn"] },
-  { id: "interview_r1", label: "First interview", help: "GatiHire arranges the time with the candidate and confirms it with you.", stages: ["interview_r1"] },
-  { id: "interview_r2", label: "Second interview", help: "GatiHire arranges the time with the candidate and confirms it with you.", stages: ["interview_r2"] },
+  { id: "interview_r1", label: "First interview", help: "The candidate picks one of your times. Everyone gets a calendar invite.", stages: ["interview_r1"] },
+  { id: "interview_r2", label: "Second interview", help: "The candidate picks one of your times. Everyone gets a calendar invite.", stages: ["interview_r2"] },
   { id: "offer", label: "Offer", help: "Tell us once they accept or decline.", stages: ["offer"] },
   { id: "rejected", label: "Not selected", help: "Your reasons help us send better candidates.", stages: ["rejected"] },
 ]

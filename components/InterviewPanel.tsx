@@ -83,7 +83,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
       {mode === "reschedule" ? <input className="pt-input" placeholder="Reason for the change (optional)" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /> : null}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button className="pt-btn ghost" onClick={() => setMode("none")} disabled={busy}>Cancel</button>
-        <button className="pt-btn primary" disabled={busy || !!slotErr} onClick={() => act({ action: "new_times", slots: draftsToSlots(drafts), reason }, `Sent. GatiHire will confirm one of these times with ${first}.`)}>{busy ? "Sending…" : "Send times"}</button>
+        <button className="pt-btn primary" disabled={busy || !!slotErr} onClick={() => act({ action: "new_times", slots: draftsToSlots(drafts), reason }, `Sent to ${first}. You'll both get a calendar invite once they pick a time.`)}>{busy ? "Sending…" : "Send times"}</button>
       </div>
     </div>
   )
@@ -151,7 +151,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             </>
           ) : live.status === "needs_scheduling" && live.offeredSlots.length ? (
             <>
-              <p>GatiHire checked with {first}. Pick the time that suits you:</p>
+              <p>{first} is free at these times. Pick the one that suits you:</p>
               <div className="pt-chips" role="radiogroup">
                 {live.offeredSlots.map((s) => <button key={s.start} role="radio" aria-checked={pick === s.start} className="pt-chip" aria-pressed={pick === s.start} onClick={() => setPick(s.start)}>{fmtIst(s.start)}</button>)}
               </div>
@@ -161,10 +161,20 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
               </div>
               {mode === "times" ? times : null}
             </>
+          ) : live.status === "completed" ? (
+            <>
+              <div className="pt-banner ok">Interview done{live.outcome ? ` · ${(OUTCOMES.find((o) => o.id === live.outcome)?.label || live.outcome).toLowerCase()}` : ""}{live.chosenStart ? ` · ${fmtIst(live.chosenStart)}` : ""}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {live.outcome === "advance" && c.status === "interview_r1" ? <button className="pt-btn primary" onClick={() => onMove("interview_r2")}>Move to second interview</button> : null}
+                {live.outcome === "offer" ? <button className="pt-btn primary" onClick={() => onMove("offer")}>Make an offer</button> : null}
+                {live.outcome === "not_selected" ? <button className="pt-btn danger" onClick={() => onMove("rejected")}>Mark not a fit</button> : null}
+                {!live.outcome ? <span className="pt-small">Tell us how it went using the buttons below.</span> : null}
+              </div>
+            </>
           ) : (
             <>
               <div className="pt-banner gh">
-                {live.status === "needs_scheduling" ? `GatiHire is checking ${first}'s availability and will send you times to pick from.` : `GatiHire is confirming one of your times with ${first}. You'll get an email with the calendar invite.`}
+                {live.status === "needs_scheduling" ? `Waiting for ${first} to share their free times. We'll email you to pick one.` : `Waiting for ${first} to pick one of your times. You'll both get a calendar invite.`}
               </div>
               {live.proposedSlots.length ? <p className="pt-small">Your times: {live.proposedSlots.map((s) => fmtIst(s.start)).join(" · ")} (IST)</p> : null}
               <Details iv={live} />
