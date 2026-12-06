@@ -4,6 +4,7 @@ import { getOwned, moveCandidate } from "@/lib/data"
 import { parseMove } from "@/lib/moveRequest"
 import { decisionRL } from "@/lib/rateLimit"
 import { notifyHrOfMove } from "@/lib/notify"
+import { pingEvent } from "@/lib/adminSync"
 
 export const runtime = "nodejs"
 
@@ -18,7 +19,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!result.ok) return NextResponse.json({ error: result.error, status: result.status }, { status: result.code })
 
   const owned = await getOwned(viewer.clientId, params.id)
-  void notifyHrOfMove({
+  const isInterview = parsed.to === "interview_r1" || parsed.to === "interview_r2"
+  // Interview requests: admin emails the candidate their times and tells HR (one communication layer).
+  if (isInterview && result.interviewId) await pingEvent([result.interviewId], "requested").catch(() => {})
+  if (!isInterview) void notifyHrOfMove({
     job: owned?.job ?? null,
     clientName: viewer.clientName,
     contactName: viewer.name,

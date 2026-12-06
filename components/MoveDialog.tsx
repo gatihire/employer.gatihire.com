@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { REJECT_REASONS, type Stage } from "@/lib/stages"
+import { HOLD_REASONS, REJECT_REASONS, type Stage } from "@/lib/stages"
 import { MODES } from "@/lib/interview"
 import SlotPicker, { defaultDrafts, draftsProblem, draftsToSlots, type SlotDraft } from "./SlotPicker"
 
@@ -9,7 +9,7 @@ export type MoveSubmit = {
   reason: string | null
   note: string
   slots: { start: string }[]
-  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean }
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host: "gatihire" | "own" }
 }
 
 export default function MoveDialog({
@@ -33,6 +33,8 @@ export default function MoveDialog({
   const [drafts, setDrafts] = useState<SlotDraft[]>(defaultDrafts())
   const [location, setLocation] = useState("")
   const [interviewer, setInterviewer] = useState("")
+  const [host, setHost] = useState<"gatihire" | "own">("gatihire")
+  const ownLink = mode === "video" && host === "own"
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel()
@@ -44,7 +46,10 @@ export default function MoveDialog({
   const title =
     to === "rejected" ? `${who} — not a fit` : to === "on_hold" ? `Put ${who} on hold` : to === "interview_r1" ? `Interview ${who}` : to === "interview_r2" ? `Second interview with ${who}` : to === "offer" ? `Make an offer to ${who}` : `Move ${who}`
   const slotProblem = isInterview && !suggest ? draftsProblem(drafts) : null
-  const canSubmit = (to !== "rejected" || !!reason) && !slotProblem && !busy
+  const linkMissing = isInterview && ownLink && !location.trim()
+  const needsReason = to === "rejected" || to === "on_hold"
+  const noteMissing = needsReason && reason === "other" && !note.trim()
+  const canSubmit = (!needsReason || !!reason) && !noteMissing && !slotProblem && !linkMissing && !busy
 
   return (
     <div className="pt-scrim top" onClick={(e) => e.target === e.currentTarget && onCancel()}>
@@ -60,26 +65,26 @@ export default function MoveDialog({
             reason,
             note: note.trim(),
             slots: isInterview && !suggest ? draftsToSlots(drafts) : [],
-            interview: isInterview ? { mode, location: location.trim() || null, interviewer: interviewer.trim() || null, suggest } : undefined,
+            interview: isInterview ? { mode, location: mode === "video" && host === "gatihire" ? null : location.trim() || null, interviewer: interviewer.trim() || null, suggest, host: mode === "video" ? host : "gatihire" } : undefined,
           })
         }}
       >
         <div>
           <h2 className="pt-h2">{title}</h2>
-          {isInterview ? <p className="pt-small" style={{ marginTop: 4 }}>Give a few times that suit you. GatiHire confirms one with the candidate and sends you the calendar invite.</p> : null}
+          {isInterview ? <p className="pt-small" style={{ marginTop: 4 }}>Give a few times that suit you. We send them straight to the candidate; once they pick one, everyone gets the calendar invite.</p> : null}
         </div>
 
         {warning ? <div className="pt-banner">{warning}</div> : null}
 
-        {to === "rejected" ? (
+        {needsReason ? (
           <div className="pt-field">
-            <span>Why isn&apos;t {single ? "this candidate" : "they"} a fit?</span>
+            <span>{to === "on_hold" ? "Why are you putting them on hold?" : <>Why isn&apos;t {single ? "this candidate" : "they"} a fit?</>} <span style={{ color: "var(--bad, #b42318)" }}>*</span></span>
             <div className="pt-chips">
-              {REJECT_REASONS.map((r) => (
+              {(to === "on_hold" ? HOLD_REASONS : REJECT_REASONS).map((r) => (
                 <button type="button" key={r.id} className="pt-chip sm" aria-pressed={reason === r.id} onClick={() => setReason(r.id)}>{r.label}</button>
               ))}
             </div>
-            <small>Your reason helps us send better candidates.</small>
+            <small>{to === "on_hold" ? "Helps us know whether to keep them for you or share other candidates." : "Your reason helps us send better candidates."}</small>
           </div>
         ) : null}
 
@@ -96,16 +101,29 @@ export default function MoveDialog({
                 <div className="pt-field">
                   <span>When</span>
                   <label className="pt-small" style={{ display: "flex", gap: 8, alignItems: "center", color: "var(--ink2)" }}>
-                    <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} /> Ask GatiHire to suggest times instead
+                    <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} /> Ask the candidate for their times instead
                   </label>
                 </div>
-                {!suggest ? <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} /> : <div className="pt-banner gh">We&apos;ll check the candidate&apos;s availability and send you 2–3 times to pick from.</div>}
+                {!suggest ? <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} /> : <div className="pt-banner gh">We&apos;ll ask the candidate when they&apos;re free and send you their times to pick from.</div>}
               </>
-            ) : <div className="pt-banner gh">For several candidates at once, GatiHire suggests times for each. You can change them per candidate later.</div>}
-            <div className="pt-field">
-              <span>{mode === "in_person" ? "Address" : mode === "video" ? "Meeting link" : "Number to call"} <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional)</span></span>
-              <input className="pt-input" value={location} maxLength={300} onChange={(e) => setLocation(e.target.value)} placeholder={mode === "in_person" ? "Office address" : mode === "video" ? "Google Meet / Zoom / Teams link" : "We'll call the candidate on…"} />
-            </div>
+            ) : <div className="pt-banner gh">For several candidates at once, we ask each candidate for their times; you pick one per candidate.</div>}
+            {mode === "video" ? (
+              <div className="pt-field">
+                <span>Video link</span>
+                <div className="pt-chips">
+                  <button type="button" className="pt-chip sm" aria-pressed={host === "gatihire"} onClick={() => setHost("gatihire")}>GatiHire sets up Google Meet</button>
+                  <button type="button" className="pt-chip sm" aria-pressed={host === "own"} onClick={() => setHost("own")}>We&apos;ll use our own link</button>
+                </div>
+                {host === "gatihire" ? <small>Once the candidate confirms, everyone gets a Google Calendar invite with the same Meet link.</small> : null}
+              </div>
+            ) : null}
+            {mode !== "video" || host === "own" ? (
+              <div className="pt-field">
+                <span>{mode === "in_person" ? "Address" : mode === "video" ? "Your meeting link" : "Number to call"} {ownLink ? null : <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional)</span>}</span>
+                <input className="pt-input" value={location} maxLength={300} onChange={(e) => setLocation(e.target.value)} placeholder={mode === "in_person" ? "Office address" : mode === "video" ? "Zoom / Teams / Meet link" : "We'll call the candidate on…"} />
+                {linkMissing ? <small style={{ color: "var(--bad, #b42318)" }}>Add your link, or let GatiHire set up Google Meet.</small> : null}
+              </div>
+            ) : null}
             <div className="pt-field">
               <span>Interviewer <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional)</span></span>
               <input className="pt-input" value={interviewer} maxLength={120} onChange={(e) => setInterviewer(e.target.value)} placeholder="Name and designation" />
@@ -114,7 +132,7 @@ export default function MoveDialog({
         ) : null}
 
         <div className="pt-field">
-          <label htmlFor="move-note" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink2)" }}>Note for GatiHire <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional)</span></label>
+          <label htmlFor="move-note" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink2)" }}>Note for GatiHire {reason === "other" && needsReason ? <span style={{ color: "var(--bad, #b42318)" }}>* required for “Other”</span> : <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional)</span>}</label>
           <textarea id="move-note" className="pt-textarea" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder={to === "rejected" ? "e.g. Needs experience with fleets over 100 trucks" : to === "offer" ? "e.g. Offer at ₹9L, joining in 30 days" : isInterview ? "e.g. Bring portfolio; 45 minutes with our ops head" : ""} />
         </div>

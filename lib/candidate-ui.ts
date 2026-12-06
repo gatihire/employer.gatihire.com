@@ -44,16 +44,22 @@ export function statusLine(c: BoardCandidate): { text: string; tone: Tone } {
       const round = c.status === "interview_r2" ? "Second interview" : "First interview"
       if (iv?.status === "confirmed" && iv.chosen_slot?.start) {
         const past = new Date(iv.chosen_slot.start).getTime() + 60 * 60_000 < Date.now()
-        return past ? { text: `${round} done · tell us how it went`, tone: "you" } : { text: `${round} · ${fmtWhen(iv.chosen_slot.start)}`, tone: "ok" }
+        return past ? { text: `${round} done · tell us how it went`, tone: "you" } : { text: `${round} · ${fmtWhen(iv.chosen_slot.start)}${iv.candidate_rsvp === "accepted" ? " · candidate accepted ✓" : ""}`, tone: "ok" }
       }
+      if (iv?.candidate_response === "not_interested" && (iv.status === "proposed" || iv.status === "needs_scheduling")) return { text: `${round} · GatiHire is checking with the candidate`, tone: "gh" }
       if (iv?.status === "reschedule_requested") {
         if (iv.outcome === "candidate_no_show") return { text: `${round} · candidate missed it — try again or close`, tone: "you" }
         return { text: iv.reschedule_by === "client" ? `${round} · pick new times` : `${round} · candidate needs other times`, tone: "you" }
       }
-      if (iv?.status === "needs_scheduling" && iv.offered_slots?.length) return { text: `${round} · GatiHire offered times — pick one`, tone: "you" }
-      if (iv?.status === "needs_scheduling") return { text: `${round} · GatiHire will suggest times`, tone: "gh" }
+      if (iv?.status === "needs_scheduling" && iv.offered_slots?.length) return { text: iv.offered_by === "candidate" ? `${round} · candidate suggested times — pick one` : `${round} · GatiHire offered times — pick one`, tone: "you" }
       if (iv?.status === "completed") return { text: `${round} done`, tone: "ok" }
-      return { text: `${round} · GatiHire is confirming a time`, tone: "gh" }
+      if (iv?.status === "proposed" || iv?.status === "needs_scheduling") {
+        const sent = iv.candidate_notified_at ? Date.parse(iv.candidate_notified_at) : null
+        if (iv.escalated_at || (sent && Date.now() - sent > 24 * 3600_000)) return { text: `${round} · GatiHire is following up with the candidate`, tone: "gh" }
+        if (sent) return { text: `${round} · ${iv.status === "proposed" ? "waiting for the candidate to pick a time" : "waiting for the candidate's times"} · sent ${ago(iv.candidate_notified_at!)}`, tone: "gh" }
+        return { text: `${round} · sending your request to the candidate`, tone: "gh" }
+      }
+      return { text: `${round} · being arranged`, tone: "gh" }
     }
     case "offer":
       if (c.offerResponse === "accepted") return { text: `Offer accepted${c.joiningDate ? ` · joins ${fmtDate(c.joiningDate)}` : ""}`, tone: "ok" }

@@ -4,6 +4,7 @@ import { getOwned, moveCandidate } from "@/lib/data"
 import { parseMove } from "@/lib/moveRequest"
 import { decisionRL } from "@/lib/rateLimit"
 import { notifyHrOfMove } from "@/lib/notify"
+import { pingEvent } from "@/lib/adminSync"
 
 export const runtime = "nodejs"
 
@@ -25,12 +26,13 @@ export async function POST(req: NextRequest) {
     const r = await moveCandidate(viewer, id, { ...parsed, slots: [] })
     results[id] = r
     if (r.ok) {
+      if (r.interviewId) await pingEvent([r.interviewId], "requested").catch(() => {})
       const owned = await getOwned(viewer.clientId, id)
       job = job || owned?.job
       moved.push({ name: owned?.row?.name || "Candidate" })
     }
   }
-  if (moved.length) {
+  if (moved.length && parsed.to !== "interview_r1" && parsed.to !== "interview_r2") {
     void notifyHrOfMove({ job, clientName: viewer.clientName, contactName: viewer.name, candidates: moved, to: parsed.to, reason: parsed.reason, note: parsed.note }).catch(() => {})
   }
   return NextResponse.json({ results, moved: moved.length, failed: ids.length - moved.length })

@@ -1,3 +1,4 @@
+import { flagInvites, pingEvent } from "@/lib/adminSync"
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { requireViewer, noStore } from "@/lib/http"
@@ -40,7 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const done = async (type: string, meta: Record<string, unknown>, hr: { subject: string; lines: string[]; next?: string }) => {
     await logEvent({ clientId: viewer.clientId, contactId: viewer.contactId, actorEmail: viewer.email, type, shareCandidateId: row.id, shareId: share?.id, meta }).catch(() => {})
     await bumpVersion(viewer.clientId)
-    void notifyHr({ job, ...hr }).catch(() => {})
+    // Scheduling events (new times, picks) are emailed to HR by admin's flow; don't double up.
+    if (!["interview_new_times", "interview_reschedule", "interview_picked"].includes(type)) void notifyHr({ job, ...hr }).catch(() => {})
   }
 
   if (action === "offer_response") {
@@ -89,6 +91,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       .eq("status", iv.status)
       .select("id")
     if (!upd?.length) return NextResponse.json({ error: "This interview just changed. Refresh to see it." }, { status: 409 })
+    // The booked time is off until GatiHire confirms a new one: pull the invite (re-confirming revives it, same link).
+    if (wasConfirmed && iv.calendar_event_id) await flagInvites([iv.id], "cancel_pending", { onlyWithEvent: true }).catch(() => {})
+    // Admin sends the new times to the candidate (and tells HR).
+    await pingEvent([iv.id], "client_new_times").catch(() => {})
     const times = v.slots.map((s) => fmtIst(s.start)).join(" · ")
     await done(wasConfirmed ? "interview_reschedule" : "interview_new_times", { interviewId: iv.id, slots: v.slots, reason }, {
       subject: `${viewer.clientName} ${wasConfirmed ? "wants to reschedule" : "sent new times for"} ${name}'s ${round} interview`,
@@ -110,6 +116,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       .eq("status", iv.status)
       .select("id")
     if (!upd?.length) return NextResponse.json({ error: "This interview just changed. Refresh to see it." }, { status: 409 })
+    // The candidate already agreed to the times GatiHire offered: book it on Google now.
+    await flagInvites([iv.id], "restore_pending", { onlyWithEvent: false, event: "client_picked" }).catch(() => {})
     await done("interview_picked", { interviewId: iv.id, start }, {
       subject: `${viewer.clientName} picked ${fmtIst(start)} for ${name}'s ${round} interview`,
       lines: [`${viewer.name} chose ${fmtIst(start)} (IST) for ${name} — ${jobTitle}.`],

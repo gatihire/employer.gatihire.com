@@ -47,7 +47,7 @@ export function buildTodo(roles: RoleSummary[], interviews: ClientInterview[], n
       const title = iv.outcome === "candidate_no_show" ? `${first(iv.candidate)} missed the interview — try again or close` : iv.rescheduleBy === "client" ? `Pick new times for ${first(iv.candidate)}'s ${roundName(iv.round)}` : `${first(iv.candidate)} can't make those times — pick new ones`
       out.push({ kind: "pick_times", title, detail: `${iv.jobTitle} · ${roundName(iv.round)}`, cta: "Choose times", href, weight: 95 })
     } else if (iv.status === "needs_scheduling" && iv.offeredSlots.length) {
-      out.push({ kind: "pick_offered", title: `Pick a time for ${first(iv.candidate)}'s ${roundName(iv.round)}`, detail: `GatiHire offered ${iv.offeredSlots.length} time${iv.offeredSlots.length === 1 ? "" : "s"} · ${iv.jobTitle}`, cta: "Pick a time", href, weight: 92 })
+      out.push({ kind: "pick_offered", title: `Pick a time for ${first(iv.candidate)}'s ${roundName(iv.round)}`, detail: `${iv.offeredBy === "candidate" ? `${first(iv.candidate)} suggested` : "GatiHire offered"} ${iv.offeredSlots.length} time${iv.offeredSlots.length === 1 ? "" : "s"} · ${iv.jobTitle}`, cta: "Pick a time", href, weight: 92 })
     }
   }
   return out.sort((a, b) => b.weight - a.weight)

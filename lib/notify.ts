@@ -12,9 +12,9 @@ export async function notifyHrOfMove(input: {
   reason?: string | null
   note?: string | null
   slots?: { start: string }[]
-  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean } | null
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own" } | null
 }) {
-  const to = [input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
+  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
   if (!to.length) return
   const names = input.candidates.map((c) => c.name).join(", ")
   const verb = input.to === "rejected" ? "marked not a fit" : input.to === "on_hold" ? "put on hold" : input.to.startsWith("interview") ? `asked for a ${STAGE_LABEL[input.to].toLowerCase()} with` : `moved to ${STAGE_LABEL[input.to].toLowerCase()}:`
@@ -26,7 +26,7 @@ export async function notifyHrOfMove(input: {
     reason ? `<p style="margin:0 0 6px">Reason: ${escapeHtml(reason)}</p>` : "",
     input.note ? `<p style="margin:0 0 6px">Note: “${escapeHtml(input.note)}”</p>` : "",
     slots.length ? `<p style="margin:0 0 6px">Client's times (IST): ${escapeHtml(slots.join(" · "))}</p>` : "",
-    input.interview ? `<p style="margin:0 0 6px">${escapeHtml([{ video: "Video call", phone: "Phone call", in_person: "In person" }[input.interview.mode] || input.interview.mode, input.interview.interviewer ? `with ${input.interview.interviewer}` : "", input.interview.location || ""].filter(Boolean).join(" · "))}</p>` : "",
+    input.interview ? `<p style="margin:0 0 6px">${escapeHtml([{ video: "Video call", phone: "Phone call", in_person: "In person" }[input.interview.mode] || input.interview.mode, input.interview.interviewer ? `with ${input.interview.interviewer}` : "", input.interview.mode === "video" && input.interview.host !== "own" ? "GatiHire sets up Google Meet" : input.interview.location || ""].filter(Boolean).join(" · "))}</p>` : "",
     input.to.startsWith("interview")
       ? `<p style="margin:12px 0 0"><strong>Next:</strong> ${input.interview?.suggest || !slots.length ? "check the candidate's availability and offer the client 2–3 times" : "confirm one of these times with the candidate"} — admin → Client updates.</p>`
       : "",
@@ -41,7 +41,7 @@ export async function notifyHr(input: {
   lines: string[]
   next?: string
 }) {
-  const to = [input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
+  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
   if (!to.length) return
   const body =
     input.lines.map((l) => `<p style="margin:0 0 8px">${escapeHtml(l)}</p>`).join("") +

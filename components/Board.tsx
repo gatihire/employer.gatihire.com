@@ -145,6 +145,8 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<{ text: string; undoId?: string; until?: number } | null>(null)
+  /** After an interview request: say plainly what happens next (not just a toast). */
+  const [sent, setSent] = useState<{ names: string[]; times: string[]; gatiMeet: boolean } | null>(null)
   const [now, setNow] = useState(Date.now())
   const [q, setQ] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
@@ -264,12 +266,15 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
       const label = to === "rejected" ? "Marked not a fit" : to === "on_hold" ? "Put on hold" : to === "interview_r1" || to === "interview_r2" ? "Interview requested" : `Moved to ${STAGE_LABEL[to].toLowerCase()}`
       if (single) {
         const name = prettyName(before.get(ids[0])!.summary.headline.name).split(" ")[0]
-        const extra = to === "interview_r1" || to === "interview_r2" ? " GatiHire will confirm a time." : " GatiHire has been told."
+        const extra = to === "interview_r1" || to === "interview_r2" ? " Your times were sent to the candidate." : " GatiHire has been told."
         setToast({ text: `${label}: ${name}.${extra}`, undoId: ids[0], until: Date.parse(j.undoUntil || "") || Date.now() + 600_000 })
         setLive(`${name}: ${label}`)
       } else {
         setToast({ text: `${label}: ${j.moved} candidate${j.moved === 1 ? "" : "s"}${j.failed ? ` · ${j.failed} couldn't be changed` : ""}.` })
         setLive(`${j.moved} candidates: ${label}`)
+      }
+      if (to === "interview_r1" || to === "interview_r2") {
+        setSent({ names: ids.map((id) => prettyName(before.get(id)!.summary.headline.name)), times: (v.slots || []).map((s) => fmtIst(s.start)), gatiMeet: (v.interview?.mode || "video") === "video" && v.interview?.host !== "own" })
       }
       void refresh()
     } catch (e: any) {
@@ -424,6 +429,23 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
 
       {pending ? (
         <MoveDialog to={pending.to} names={pending.ids.map((id) => prettyName(byId.get(id)?.summary.headline.name || "Candidate"))} busy={busy} error={null} warning={cancelWarning(pending)} onCancel={() => setPending(null)} onSubmit={submitMove} />
+      ) : null}
+
+      {sent ? (
+        <div className="pt-scrim top" onClick={(e) => e.target === e.currentTarget && setSent(null)}>
+          <div className="pt-sheet" role="dialog" aria-modal="true" aria-label="Interview request sent">
+            <div>
+              <h2 className="pt-h2">Request sent ✓</h2>
+              <p style={{ marginTop: 8 }}>
+                {sent.times.length
+                  ? <>We&apos;ve emailed {sent.names.length === 1 ? sent.names[0].split(" ")[0] : "each candidate"} your times ({sent.times.join(" · ")} IST). As soon as {sent.names.length === 1 ? "they pick" : "each picks"} one, you&apos;ll both get a calendar invite{sent.gatiMeet ? " with the Google Meet link" : ""}.</>
+                  : <>We&apos;ve asked {sent.names.length === 1 ? sent.names[0].split(" ")[0] : "each candidate"} when they&apos;re free. You&apos;ll get their times by email and here, to pick one.</>}
+              </p>
+              <p className="pt-small" style={{ marginTop: 8 }}>Usually within a few hours. If they don&apos;t reply, GatiHire follows up — you don&apos;t need to do anything.</p>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}><button className="pt-btn primary" onClick={() => setSent(null)}>Got it</button></div>
+          </div>
+        </div>
       ) : null}
 
       <div className="sr-only" aria-live="polite">{live}</div>

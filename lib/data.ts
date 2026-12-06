@@ -5,6 +5,7 @@
  * to another client. Someone else's role or candidate is simply "not found".
  */
 import "server-only"
+import { flagInvites, pingEvent } from "@/lib/adminSync"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { cache, redis } from "@/lib/redis"
 import type { ClientCard } from "@/lib/card/client-card"
@@ -40,6 +41,11 @@ export interface InterviewState {
   offered_slots?: { start: string }[]
   outcome?: string | null
   reschedule_by?: string | null
+  offered_by?: string | null
+  candidate_response?: string | null
+  candidate_notified_at?: string | null
+  escalated_at?: string | null
+  candidate_rsvp?: string | null
 }
 
 export interface BoardCandidate {
@@ -237,7 +243,7 @@ async function loadBoard(clientId: string, jobId: string): Promise<Omit<BoardDat
     const [{ data: ivs }, { data: offers }] = await Promise.all([
       supabaseAdmin
         .from("client_interviews")
-        .select("id, share_candidate_id, round, status, chosen_slot, proposed_slots, offered_slots, outcome, reschedule_by, created_at")
+        .select("id, share_candidate_id, round, status, chosen_slot, proposed_slots, offered_slots, outcome, reschedule_by, offered_by, candidate_response, candidate_notified_at, escalated_at, candidate_rsvp, created_at")
         .in("share_candidate_id", ids)
         .neq("status", "cancelled")
         .order("created_at", { ascending: false }),
@@ -344,7 +350,7 @@ export type MoveInput = {
   reason?: string | null
   note?: string | null
   slots?: { start: string; end?: string }[]
-  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean } | null
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own" } | null
 }
 
 export type MoveResult =
@@ -380,6 +386,7 @@ export async function moveCandidate(
       decided_by_contact_id: viewer.contactId,
       decision_note: input.note || null,
       pass_reason_code: input.to === "rejected" ? input.reason || "other" : null,
+      hold_reason_code: input.to === "on_hold" ? input.reason || "other" : null,
     })
     .eq("id", row.id)
     .eq("status", from) // optimistic concurrency
@@ -415,6 +422,7 @@ export async function moveCandidate(
         round: input.to === "interview_r2" ? 2 : 1,
         mode: iv?.mode || "video",
         location_or_link: iv?.location ?? null,
+        host: iv?.host === "own" ? "own" : "gatihire",
         interviewer_name: iv?.interviewer ?? null,
         proposed_slots: input.slots || [],
         note: input.note || null,
@@ -439,6 +447,9 @@ export async function moveCandidate(
       .map((x) => ({ id: x.id, status: x.status }))
     if (cancelled.length) {
       await supabaseAdmin.from("client_interviews").update({ status: "cancelled", handled_at: null }).in("id", cancelled.map((x) => x.id))
+      // Booked ones: take the Google invite off everyone's calendar.
+      // Flag (sweep fallback) and tell admin: it cancels the Google invite and tells the candidate.
+      await flagInvites(cancelled.map((x) => x.id), "cancel_pending", { event: "cancelled" }).catch(() => {})
     }
   }
 
@@ -475,7 +486,7 @@ export async function undoMove(viewer: { clientId: string; contactId: string; em
 
   const { data: reverted } = await supabaseAdmin
     .from("shortlist_share_candidates")
-    .update({ status: row.previous_status, previous_status: null, undo_until: null, pass_reason_code: null, decision_note: null })
+    .update({ status: row.previous_status, previous_status: null, undo_until: null, pass_reason_code: null, hold_reason_code: null, decision_note: null })
     .eq("id", row.id)
     .eq("status", row.status)
     .select("id")
@@ -487,9 +498,15 @@ export async function undoMove(viewer: { clientId: string; contactId: string; em
   }
   if (meta.interviewId) await supabaseAdmin.from("client_interviews").update({ status: "cancelled" }).eq("id", meta.interviewId)
   // Restore interviews the move had cancelled.
+  const restoredBooked: string[] = []
   for (const x of (meta.cancelled || []) as { id: string; status: string }[]) {
-    await supabaseAdmin.from("client_interviews").update({ status: x.status }).eq("id", x.id).eq("status", "cancelled")
+    const { data: back } = await supabaseAdmin.from("client_interviews").update({ status: x.status }).eq("id", x.id).eq("status", "cancelled").select("id")
+    if (back?.length && x.status === "confirmed") restoredBooked.push(x.id)
   }
+  // Put the Google invite back (same event, same Meet link).
+  await flagInvites(restoredBooked, "restore_pending", { event: "restored" }).catch(() => {})
+  // The undone move had requested an interview: the candidate may already have the times.
+  if (meta.interviewId) await pingEvent([meta.interviewId], "cancelled").catch(() => {})
 
   await logEvent({ clientId: viewer.clientId, contactId: viewer.contactId, actorEmail: viewer.email, type: "undo", shareCandidateId: row.id, shareId: share?.id, meta: { restored: row.previous_status, undid: row.status } }).catch(() => {})
   await bumpVersion(viewer.clientId)
@@ -517,6 +534,15 @@ export interface ClientInterview {
   outcome: string | null
   createdAt: string
   confirmedAt: string | null
+  /** GatiHire-hosted Google Meet link, once the invite went out. */
+  meetLink: string | null
+  /** Google Calendar invite sent to everyone (then .ics download is redundant). */
+  inviteSent: boolean
+  host: string | null
+  offeredBy: string | null
+  candidateResponse: string | null
+  candidateNotifiedAt: string | null
+  escalatedAt: string | null
 }
 
 /** Open and recent interviews for a client (latest per candidate+round). */
@@ -524,7 +550,7 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
   return versioned(clientId, "interviews", 60, async () => {
     const { data, error } = await supabaseAdmin
       .from("client_interviews")
-      .select("id, share_candidate_id, round, mode, status, proposed_slots, offered_slots, reschedule_by, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
+      .select("id, share_candidate_id, round, mode, status, proposed_slots, offered_slots, reschedule_by, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, meet_link, invite_status, host, offered_by, candidate_response, candidate_notified_at, escalated_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
       .eq("client_id", clientId)
       .neq("status", "cancelled")
       .gte("created_at", new Date(Date.now() - 90 * 86400_000).toISOString())
@@ -560,6 +586,13 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
         outcome: r.outcome || null,
         createdAt: r.created_at,
         confirmedAt: r.confirmed_at || null,
+        meetLink: r.meet_link || null,
+        inviteSent: r.invite_status === "sent",
+        host: r.host || null,
+        offeredBy: r.offered_by || null,
+        candidateResponse: r.candidate_response || null,
+        candidateNotifiedAt: r.candidate_notified_at || null,
+        escalatedAt: r.escalated_at || null,
       })
     }
     return out
@@ -586,9 +619,12 @@ export interface InterviewDetail {
   createdAt: string
   confirmedAt: string | null
   createdBy: string | null
+  meetLink: string | null
+  inviteSent: boolean
+  host: string | null
 }
 
-const IV_COLS = "id, round, mode, status, proposed_slots, offered_slots, chosen_slot, location_or_link, interviewer_name, note, outcome, outcome_note, reschedule_by, reschedule_reason, created_at, confirmed_at, created_by, duration_min"
+const IV_COLS = "id, round, mode, status, proposed_slots, offered_slots, chosen_slot, location_or_link, interviewer_name, note, outcome, outcome_note, reschedule_by, reschedule_reason, created_at, confirmed_at, created_by, duration_min, meet_link, invite_status, host, calendar_event_id"
 
 function toDetail(r: any): InterviewDetail {
   return {
@@ -609,6 +645,9 @@ function toDetail(r: any): InterviewDetail {
     createdAt: r.created_at,
     confirmedAt: r.confirmed_at || null,
     createdBy: r.created_by || null,
+    meetLink: r.meet_link || null,
+    inviteSent: r.invite_status === "sent",
+    host: r.host || null,
   }
 }
 

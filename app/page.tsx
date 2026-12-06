@@ -69,7 +69,7 @@ function Upcoming({ items }: { items: ClientInterview[] }) {
                 {fmtWhen(iv.chosenStart!)} · {iv.jobTitle}
                 {iv.mode ? ` · ${MODE[iv.mode] || iv.mode}` : ""}{iv.interviewer ? ` · with ${iv.interviewer}` : ""}
               </div>
-              {iv.location ? <div className="pt-small">{/^https?:\/\//.test(iv.location) ? <a href={iv.location} target="_blank" rel="noopener noreferrer" className="pt-link">Join link</a> : iv.location}</div> : null}
+              {iv.meetLink ? <div className="pt-small"><a href={iv.meetLink} target="_blank" rel="noopener noreferrer" className="pt-link">Join Google Meet</a></div> : iv.location ? <div className="pt-small">{/^https?:\/\//.test(iv.location) ? <a href={iv.location} target="_blank" rel="noopener noreferrer" className="pt-link">Join link</a> : iv.location}</div> : null}
             </div>
             <Link className="pt-btn sm" href={`/roles/${iv.jobId}?c=${iv.shareCandidateId}`}>Open</Link>
           </li>
@@ -82,18 +82,22 @@ function Upcoming({ items }: { items: ClientInterview[] }) {
 function Waiting({ items }: { items: ClientInterview[] }) {
   return (
     <section className="pt-section" aria-label="Waiting on GatiHire">
-      <div className="pt-section-head"><h2 className="pt-h2">GatiHire is working on</h2></div>
+      <div className="pt-section-head"><h2 className="pt-h2">Waiting on candidates</h2></div>
       <ul className="pt-list">
         {items.map((iv) => (
           <li key={iv.id} className="pt-when" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
             <div>
-              <div className="pt-strong">Confirming a time for {iv.candidate}&apos;s {roundName(iv.round)}</div>
+              <div className="pt-strong">
+                {iv.candidateResponse === "not_interested" ? `GatiHire is checking with ${iv.candidate}`
+                  : iv.escalatedAt ? `GatiHire is following up with ${iv.candidate}`
+                  : iv.proposedSlots.length ? `Waiting for ${iv.candidate} to pick a time` : `Waiting for ${iv.candidate}'s times`}
+              </div>
               <div className="pt-small">
-                {iv.jobTitle} · requested {ago(iv.createdAt)}
-                {iv.proposedSlots.length ? ` · your times: ${iv.proposedSlots.slice(0, 3).map((s) => fmtWhen(s.start)).join(", ")}` : " · we'll suggest times"}
+                {roundName(iv.round)} · {iv.jobTitle} · {iv.candidateNotifiedAt ? `sent ${ago(iv.candidateNotifiedAt)}` : `requested ${ago(iv.createdAt)}`}
+                {iv.proposedSlots.length ? ` · your times: ${iv.proposedSlots.slice(0, 3).map((s) => fmtWhen(s.start)).join(", ")}` : ""}
               </div>
             </div>
-            <span className="pt-status gh">With GatiHire</span>
+            <span className="pt-status gh">{iv.escalatedAt || iv.candidateResponse === "not_interested" ? "GatiHire on it" : "With candidate"}</span>
           </li>
         ))}
       </ul>

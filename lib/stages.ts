@@ -63,6 +63,16 @@ export const REJECT_REASONS = [
   { id: "other", label: "Other" },
 ] as const
 export type RejectReason = (typeof REJECT_REASONS)[number]["id"]
+
+/** Why a client parks a candidate (mandatory, like reject reasons). */
+export const HOLD_REASONS = [
+  { id: "comparing", label: "Comparing with other candidates" },
+  { id: "internal_approval", label: "Waiting on internal approval" },
+  { id: "role_paused", label: "Role paused / budget" },
+  { id: "see_more", label: "Want to see more candidates first" },
+  { id: "other", label: "Other" },
+] as const
+export const HOLD_REASON_IDS = HOLD_REASONS.map((r) => r.id) as readonly string[]
 export const REJECT_REASON_IDS = REJECT_REASONS.map((r) => r.id) as readonly string[]
 
 /** The admin pipeline stage each client stage implies. */

@@ -11,12 +11,23 @@ const roundName = (n: number) => (n >= 2 ? "Second interview" : "First interview
 const isLink = (s: string) => /^https?:\/\//i.test(s)
 
 function Details({ iv }: { iv: InterviewDetail }) {
+  const gatiMeet = iv.mode === "video" && iv.host !== "own"
   return (
     <p className="pt-small">
-      {[iv.mode ? MODE[iv.mode] || iv.mode : null, iv.interviewer ? `with ${iv.interviewer}` : null].filter(Boolean).join(" · ")}
-      {iv.location ? <> · {isLink(iv.location) ? <a className="pt-link" href={iv.location} target="_blank" rel="noopener noreferrer">join link</a> : iv.location}</> : null}
+      {[iv.mode ? (gatiMeet ? "Google Meet (set up by GatiHire)" : MODE[iv.mode] || iv.mode) : null, iv.interviewer ? `with ${iv.interviewer}` : null].filter(Boolean).join(" · ")}
+      {iv.meetLink ? null : iv.location ? <> · {isLink(iv.location) ? <a className="pt-link" href={iv.location} target="_blank" rel="noopener noreferrer">join link</a> : iv.location}</> : gatiMeet && iv.status === "confirmed" ? " · link coming in your calendar invite" : null}
     </p>
   )
+}
+
+/** Join opens 15 minutes before; until then the button says when. */
+function JoinMeet({ link, start }: { link: string; start: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
+  const open = now >= Date.parse(start) - 15 * 60_000
+  return open
+    ? <a className="pt-btn primary" href={link} target="_blank" rel="noopener noreferrer">Join Google Meet</a>
+    : <a className="pt-btn" href={link} target="_blank" rel="noopener noreferrer" title="You can open it any time; the interview starts at the time above">Google Meet link</a>
 }
 
 export default function InterviewPanel({ c, name, onMove, onChanged }: {
@@ -107,8 +118,10 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             <>
               <p style={{ fontSize: 16, fontWeight: 600 }}>{fmtIst(live.chosenStart!)} <span className="pt-small">IST</span></p>
               <Details iv={live} />
+              {live.inviteSent ? <p className="pt-small">GatiHire sent a Google Calendar invite to you, your team and the candidate.</p> : null}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <a className="pt-btn" href={`/api/interviews/${live.id}/ics`}>Add to calendar</a>
+                {live.meetLink ? <JoinMeet link={live.meetLink} start={live.chosenStart!} /> : null}
+                {live.inviteSent ? null : <a className="pt-btn" href={`/api/interviews/${live.id}/ics`}>Add to calendar</a>}
                 <button className="pt-btn ghost" onClick={() => { setDrafts(defaultDrafts()); setMode("reschedule") }}>Reschedule</button>
               </div>
               {mode === "reschedule" ? times : null}
