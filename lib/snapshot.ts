@@ -115,9 +115,8 @@ export function snapshot(s: SnapshotInput): Snapshot {
   if (pay) facts.push({ key: "ctc", label: "Expects", value: pay })
   if (c) facts.push({ key: "city", label: "Location", value: c })
   const mh = s.must_haves && s.must_haves.total > 0 ? `${Math.floor(s.must_haves.met + s.must_haves.partial / 2)}/${s.must_haves.total} must-haves` : null
-  const cvLine = !mh && s.cv_counts && (s.cv_counts.pros || s.cv_counts.gaps)
-    ? [s.cv_counts.pros ? `${s.cv_counts.pros} strength${s.cv_counts.pros === 1 ? "" : "s"}` : null, s.cv_counts.gaps ? `${s.cv_counts.gaps} gap${s.cv_counts.gaps === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")
-    : null
+  // Strengths only: a gap count reads as a verdict to the client (decided 6 Dec).
+  const cvLine = !mh && s.cv_counts?.pros ? `${s.cv_counts.pros} strength${s.cv_counts.pros === 1 ? "" : "s"} on CV` : null
   const v = s.verdict && s.verdict in VERDICT ? VERDICT[s.verdict as VerdictKey] : null
   return {
     name: h.name,

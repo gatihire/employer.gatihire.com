@@ -46,7 +46,7 @@ test("bands and signals", () => {
   assert.deepEqual(s.facts.map((f) => f.value), ["6 yrs", "15 days", "₹6.5 L", "Pune"])
   assert.equal(s.facts[1].good, true)
   const cvOnly = snapshot({ headline: { name: "A", current_role: null, current_company: null, experience_years: null, location: null }, facts: [], verdict: null, call_available: false, recording_available: false, resume_score: 60, cv_counts: { pros: 4, gaps: 2 } })
-  assert.equal(cvOnly.call, null); assert.equal(cvOnly.noCall, true); assert.equal(cvOnly.cvLine, "4 strengths · 2 gaps")
+  assert.equal(cvOnly.call, null); assert.equal(cvOnly.noCall, true); assert.equal(cvOnly.cvLine, "4 strengths on CV")
 })
 
 test("client never sees a negative verdict or a low score", () => {

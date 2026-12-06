@@ -5,7 +5,7 @@ import { getOwned, logEvent, bumpVersion } from "@/lib/data"
 
 export const runtime = "nodejs"
 
-const ALLOWED = new Set(["card_viewed", "transcript_opened"])
+const ALLOWED = new Set(["card_viewed", "transcript_opened", "phone_copied", "email_copied"])
 
 export async function POST(req: NextRequest) {
   const viewer = await requireViewer(req)

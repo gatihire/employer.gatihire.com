@@ -1,5 +1,6 @@
 "use client"
 
+import CopyField from "./CopyField"
 import CallPlayer from "./CallPlayer"
 import { Fragment, useEffect, useRef, useState } from "react"
 import type { BoardCandidate } from "@/lib/data"
@@ -86,6 +87,8 @@ export default function CandidateModal({
   const reason = c.reason ? REJECT_REASONS.find((r) => r.id === c.reason)?.label : null
   const forward = moves.filter((m) => m !== "rejected" && m !== "on_hold")
   const asked = card ? card.call.evidence.filter((e) => e.status !== "not_asked") : []
+
+  const logContact = (type: string) => { void fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, shareCandidateId: c.id }) }).catch(() => {}) }
 
   const openCall = () => {
     setTab("call")
@@ -306,6 +309,21 @@ export default function CandidateModal({
           </section>
 
           <aside className="pt-rail" aria-label="Key facts">
+            {card && (card.contact.phone || card.contact.email) ? (
+              <section>
+                <h3 className="pt-rail-h">Contact</h3>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {card.contact.phone ? (
+                    <CopyField label="Phone" value={card.contact.phone} icon="phone" onCopy={() => logContact("phone_copied")}
+                      actions={phone ? [{ href: `tel:${phone}`, label: "Call", icon: "phone" }, { href: `https://wa.me/${phone.replace(/^\+/, "")}`, label: "WhatsApp", icon: "chat", external: true }] : []} />
+                  ) : null}
+                  {card.contact.email ? (
+                    <CopyField label="Email" value={card.contact.email} icon="mail" onCopy={() => logContact("email_copied")}
+                      actions={[{ href: `mailto:${card.contact.email}`, label: "Email", icon: "mail" }]} />
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
             {factRows.length || head.experience_years != null ? (
               <section>
                 <h3 className="pt-rail-h">Key facts</h3>

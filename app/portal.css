@@ -692,3 +692,15 @@ a.pt-stat:hover { border-color: var(--line2); box-shadow: 0 2px 8px rgba(17,24,3
   .pt-musts { grid-template-columns: 1fr; }
   .pt-match-row { grid-template-columns: 100px minmax(0, 1fr) auto; }
 }
+
+/* contact: visible + copyable */
+.pt-copyf { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.pt-copyf-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.pt-copyf-v { min-width: 0; display: flex; flex-direction: column; }
+.pt-copyf-v small { font-size: 11px; color: var(--mute); }
+.pt-copyf-v span { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; user-select: all; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.pt-copyf-act { grid-column: 2; display: flex; align-items: center; gap: 4px; }
+.pt-copyf-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--blue); padding: 5px 9px; border-radius: 7px; background: var(--accent-soft); }
+.pt-copyf-btn:hover { background: #dbeafe; }
+.pt-copyf-btn.done { color: var(--ok); background: var(--ok-soft); }
+.pt-copyf-act .pt-iconbtn { width: 30px; height: 30px; }
