@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   if (!target || target.revoked_at || !target.portal_access || target.email.toLowerCase() !== viewer.email.toLowerCase()) {
     return NextResponse.json({ error: "You don't have access to that company." }, { status: 403 })
   }
+  await supabaseAdmin.from("client_contacts").update({ last_login_at: new Date().toISOString() }).eq("id", target.id)
   await supabaseAdmin.from("client_events").insert({ client_id: target.client_id, contact_id: target.id, actor_email: target.email, type: "switched_company" })
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE, signSession(target.id, target.session_version), sessionCookieOptions)

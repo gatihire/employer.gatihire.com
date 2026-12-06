@@ -21,7 +21,7 @@ export function explainMailError(err: unknown): string {
   const code = Number((err as any)?.responseCode || (err as any)?.code || 0)
   if (/invalid login|auth|535|username and password/.test(m)) return "the mail server rejected our login (check SMTP settings)"
   if (/recipient|mailbox|does not exist|user unknown|550|553|no such user/.test(m) || code === 550) return "the address doesn't exist or bounced"
-  if (/quota|rate|too many|421|452|limit/.test(m)) return "the mail provider is limiting sends right now — retry in a few minutes"
+  if (/quota|rate|too many|421|452|limit/.test(m)) return "the mail provider is limiting sends right now. Retry in a few minutes"
   if (/timeout|econnrefused|enotfound|network|etimedout/.test(m)) return "couldn't reach the mail server"
   return "the mail provider refused the message"
 }

@@ -44,7 +44,7 @@ export default function MoveDialog({
 
   const who = single ? names[0] : `${names.length} candidates`
   const title =
-    to === "rejected" ? `${who} — not a fit` : to === "on_hold" ? `Put ${who} on hold` : to === "interview_r1" ? `Interview ${who}` : to === "interview_r2" ? `Second interview with ${who}` : to === "offer" ? `Make an offer to ${who}` : `Move ${who}`
+    to === "rejected" ? `${who} is not a fit` : to === "on_hold" ? `Put ${who} on hold` : to === "interview_r1" ? `Interview ${who}` : to === "interview_r2" ? `Second interview with ${who}` : to === "offer" ? `Make an offer to ${who}` : `Move ${who}`
   const slotProblem = isInterview && !suggest ? draftsProblem(drafts) : null
   const linkMissing = isInterview && ownLink && !location.trim()
   const needsReason = to === "rejected" || to === "on_hold"

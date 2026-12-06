@@ -7,8 +7,8 @@ import OfflineBanner from "@/components/OfflineBanner"
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex", display: "swap" })
 
 export const metadata: Metadata = {
-  title: "GatiHire Partners",
-  description: "Review the candidates GatiHire has shortlisted for your roles.",
+  title: { default: "GatiHire for employers", template: "%s · GatiHire" },
+  description: "Review shortlisted candidates, book interviews and track every hire.",
   robots: { index: false, follow: false },
 }
 

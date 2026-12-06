@@ -49,7 +49,7 @@ export default function ResumeModal({ id, name, onClose }: { id: string; name: s
   const url = s.k === "pdf" || s.k === "html" || s.k === "download" ? s.url : null
   return (
     <div className="pt-scrim top" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pt-resume" role="dialog" aria-modal="true" aria-label={`${name} — résumé`}>
+      <div className="pt-resume" role="dialog" aria-modal="true" aria-label={`${name}'s CV`}>
         <div className="pt-resume-head">
           <span className="pt-strong" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name} · Résumé</span>
           <span style={{ marginLeft: "auto" }} />

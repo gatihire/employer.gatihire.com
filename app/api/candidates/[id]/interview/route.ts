@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       await supabaseAdmin.from("applications").update({ status: "hired" }).eq("id", row.application_id).eq("status", "offer")
     }
     await done(`offer_${response}`, { joiningDate: joining, note }, {
-      subject: `${viewer.clientName}: ${name} ${response} the offer — ${jobTitle}`,
+      subject: `${viewer.clientName}: ${name} ${response} the offer · ${jobTitle}`,
       lines: [`${viewer.name} says ${name} ${response} the offer for ${jobTitle}.`, joining ? `Joining date: ${joining}` : "", note ? `Note: “${note}”` : ""].filter(Boolean),
       next: response === "accepted" ? "Confirm joining with the candidate." : "Ask the client if they want more candidates.",
     })
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const times = v.slots.map((s) => fmtIst(s.start)).join(" · ")
     await done(wasConfirmed ? "interview_reschedule" : "interview_new_times", { interviewId: iv.id, slots: v.slots, reason }, {
       subject: `${viewer.clientName} ${wasConfirmed ? "wants to reschedule" : "sent new times for"} ${name}'s ${round} interview`,
-      lines: [`${viewer.name}: ${wasConfirmed ? "reschedule" : "new times for"} ${name} — ${jobTitle}.`, `Times (IST): ${times}`, reason ? `Reason: “${reason}”` : ""].filter(Boolean),
+      lines: [`${viewer.name}: ${wasConfirmed ? "reschedule" : "new times for"} ${name} (${jobTitle}).`, `Times (IST): ${times}`, reason ? `Reason: “${reason}”` : ""].filter(Boolean),
       next: "Confirm one of these times with the candidate.",
     })
     return NextResponse.json({ ok: true })
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     await flagInvites([iv.id], "restore_pending", { onlyWithEvent: false, event: "client_picked" }).catch(() => {})
     await done("interview_picked", { interviewId: iv.id, start }, {
       subject: `${viewer.clientName} picked ${fmtIst(start)} for ${name}'s ${round} interview`,
-      lines: [`${viewer.name} chose ${fmtIst(start)} (IST) for ${name} — ${jobTitle}.`],
+      lines: [`${viewer.name} chose ${fmtIst(start)} (IST) for ${name} (${jobTitle}).`],
       next: `Tell ${first} the interview is confirmed and send the details.`,
     })
     return NextResponse.json({ ok: true })
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!upd?.length) return NextResponse.json({ error: "This interview just changed. Refresh to see it." }, { status: 409 })
     const label = OUTCOMES.find((o) => o.id === outcome)!.label
     await done("interview_feedback", { interviewId: iv.id, outcome, note }, {
-      subject: `${viewer.clientName}: ${name}'s ${round} interview — ${label}`,
+      subject: `${viewer.clientName}: ${name}'s ${round} interview: ${label}`,
       lines: [`${viewer.name} gave feedback on ${name} (${jobTitle}): ${label}.`, note ? `Note: “${note}”` : ""].filter(Boolean),
       next: outcome === "candidate_no_show" ? `Call ${first} about the missed interview.` : outcome === "client_no_show" ? `Apologise to ${first} and re-confirm a time.` : retry ? "Arrange another time." : undefined,
     })

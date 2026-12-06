@@ -1,12 +1,10 @@
-export default function Logo() {
+/** GatiHire wordmark (our own copy in /public/brand) + a small "for employers" label. */
+export default function Logo({ white = false, label = true }: { white?: boolean; label?: boolean }) {
   return (
-    <span className="pt-logo" aria-label="GatiHire Partners">
-      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-        <rect x="1" y="1" width="30" height="30" rx="8" fill="var(--brand)" />
-        <path d="M8 20 L14 12 L14 17 L20 17 L20 12 L26 20" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span>gatihire<i>.</i></span>
-      <small>Employer</small>
+    <span className="pt-logo" aria-label="GatiHire for employers">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={white ? "/brand/gatihire-white.png" : "/brand/gatihire.png"} alt="GatiHire" width={104} height={18} />
+      {label ? <small>for employers</small> : null}
     </span>
   )
 }

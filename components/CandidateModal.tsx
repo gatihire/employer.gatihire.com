@@ -106,8 +106,8 @@ export default function CandidateModal({
   ]
 
   return (
-    <div className="pt-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pt-modal" role="dialog" aria-modal="true" aria-label={`${head.name}`} ref={ref} tabIndex={-1}>
+    <div className="pt-scrim drawer" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="pt-modal pt-drawer" role="dialog" aria-modal="true" aria-label={`${head.name}`} ref={ref} tabIndex={-1}>
         <div className="pt-modal-head">
           <span className="pt-small">{position}</span>
           <button className="pt-btn sm ghost" onClick={onPrev || undefined} disabled={!onPrev} title="Previous (K)">← Previous</button>
@@ -131,7 +131,7 @@ export default function CandidateModal({
                 <span className={`pt-status ${st.tone}`}>{st.text}</span>
                 {c.decidedAt && c.status !== "pending" ? (
                   <p className="pt-small" style={{ marginTop: 4 }}>
-                    {c.decidedBy || "Your team"} · {ago(c.decidedAt)}{reason ? ` · ${reason}` : ""}{c.note ? ` — “${c.note}”` : ""}
+                    {c.decidedBy || "Your team"} · {ago(c.decidedAt)}{reason ? ` · ${reason}` : ""}{c.note ? ` · “${c.note}”` : ""}
                   </p>
                 ) : null}
                 {onUndo && c.undoUntil && new Date(c.undoUntil).getTime() > Date.now() ? <button className="pt-link" style={{ fontSize: 13, marginTop: 4 }} onClick={onUndo}>Undo this decision</button> : null}
@@ -167,7 +167,7 @@ export default function CandidateModal({
                 </div>
               </div>
             ) : c.status === "withdrawn" ? (
-              <div className="pt-side-foot"><p className="pt-small">GatiHire withdrew this candidate — they&apos;re no longer available.</p></div>
+              <div className="pt-side-foot"><p className="pt-small">GatiHire withdrew this candidate. They&apos;re no longer available.</p></div>
             ) : null}
           </aside>
 
@@ -183,6 +183,18 @@ export default function CandidateModal({
                 [120, 80, 160, 120].map((h, i) => <div key={i} className="pt-skel" style={{ height: h }} />)
               ) : tab === "overview" ? (
                 <>
+                  {card.brief ? (
+                    <section className="pt-brief" aria-label="Summary">
+                      <div className="pt-brief-head"><span className="pt-brief-k">Summary</span><span className="pt-small">{card.brief.basis === "cv" ? "From the CV" : "From the CV and screening call"}</span></div>
+                      <p className="pt-brief-t">{card.brief.text}</p>
+                      {card.brief.highlights.length || card.brief.watch.length ? (
+                        <div className="pt-brief-cols">
+                          {card.brief.highlights.length ? <ul className="pt-brief-l ok">{card.brief.highlights.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
+                          {card.brief.watch.length ? <ul className="pt-brief-l check">{card.brief.watch.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
+                        </div>
+                      ) : null}
+                    </section>
+                  ) : null}
                   {card.hr_note ? (
                     <section className="pt-section">
                       <h3 className="pt-h3">Why we picked {head.name.split(" ")[0]}</h3>
@@ -203,7 +215,7 @@ export default function CandidateModal({
                       </div>
                     </section>
                   ) : (
-                    <div className="pt-banner gh">No screening call for this candidate — we shared them on their CV and our recruiter&apos;s judgement.</div>
+                    <div className="pt-banner gh">No screening call for this candidate. We shared them on their CV and our recruiter&apos;s review.</div>
                   )}
 
                   <section className="pt-section">
@@ -298,7 +310,7 @@ export default function CandidateModal({
                           )))}
                         </div>
                       ) : <p className="pt-sub">No transcript for this call.</p>}
-                      <p className="pt-small">Transcribed automatically and may contain errors — the recording is the record.</p>
+                      <p className="pt-small">Transcribed automatically. The recording is the reference.</p>
                     </section>
                   </>
                 ) : <div className="pt-banner gh">This candidate wasn&apos;t screened by a call.</div>

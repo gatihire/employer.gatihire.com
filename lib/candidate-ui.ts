@@ -48,10 +48,10 @@ export function statusLine(c: BoardCandidate): { text: string; tone: Tone } {
       }
       if (iv?.candidate_response === "not_interested" && (iv.status === "proposed" || iv.status === "needs_scheduling")) return { text: `${round} · GatiHire is checking with the candidate`, tone: "gh" }
       if (iv?.status === "reschedule_requested") {
-        if (iv.outcome === "candidate_no_show") return { text: `${round} · candidate missed it — try again or close`, tone: "you" }
+        if (iv.outcome === "candidate_no_show") return { text: `${round} · candidate missed it`, tone: "you" }
         return { text: iv.reschedule_by === "client" ? `${round} · pick new times` : `${round} · candidate needs other times`, tone: "you" }
       }
-      if (iv?.status === "needs_scheduling" && iv.offered_slots?.length) return { text: iv.offered_by === "candidate" ? `${round} · candidate suggested times — pick one` : `${round} · GatiHire offered times — pick one`, tone: "you" }
+      if (iv?.status === "needs_scheduling" && iv.offered_slots?.length) return { text: iv.offered_by === "candidate" ? `${round} · candidate suggested times` : `${round} · pick one of the offered times`, tone: "you" }
       if (iv?.status === "completed") return { text: `${round} done`, tone: "ok" }
       if (iv?.status === "proposed" || iv?.status === "needs_scheduling") {
         const sent = iv.candidate_notified_at ? Date.parse(iv.candidate_notified_at) : null

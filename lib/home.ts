@@ -44,7 +44,7 @@ export function buildTodo(roles: RoleSummary[], interviews: ClientInterview[], n
     if (iv.status === "confirmed" && iv.chosenStart && new Date(iv.chosenStart).getTime() + 60 * 60_000 < now && !iv.outcome) {
       out.push({ kind: "feedback", title: `How did ${first(iv.candidate)}'s ${roundName(iv.round)} go?`, detail: `${iv.jobTitle} · ${fmtWhen(iv.chosenStart)}`, cta: "Give feedback", href, weight: 90 })
     } else if (iv.status === "reschedule_requested") {
-      const title = iv.outcome === "candidate_no_show" ? `${first(iv.candidate)} missed the interview — try again or close` : iv.rescheduleBy === "client" ? `Pick new times for ${first(iv.candidate)}'s ${roundName(iv.round)}` : `${first(iv.candidate)} can't make those times — pick new ones`
+      const title = iv.outcome === "candidate_no_show" ? `${first(iv.candidate)} missed the interview` : iv.rescheduleBy === "client" ? `Pick new times for ${first(iv.candidate)}'s ${roundName(iv.round)}` : `${first(iv.candidate)} needs other times`
       out.push({ kind: "pick_times", title, detail: `${iv.jobTitle} · ${roundName(iv.round)}`, cta: "Choose times", href, weight: 95 })
     } else if (iv.status === "needs_scheduling" && iv.offeredSlots.length) {
       out.push({ kind: "pick_offered", title: `Pick a time for ${first(iv.candidate)}'s ${roundName(iv.round)}`, detail: `${iv.offeredBy === "candidate" ? `${first(iv.candidate)} suggested` : "GatiHire offered"} ${iv.offeredSlots.length} time${iv.offeredSlots.length === 1 ? "" : "s"} · ${iv.jobTitle}`, cta: "Pick a time", href, weight: 92 })
@@ -68,4 +68,20 @@ export function waitingOnGatiHire(interviews: ClientInterview[]) {
 /** Offers the client hasn't told us about yet (from board data). */
 export function offerTodo(c: { id: string; jobId: string; jobTitle: string; candidate: string; decidedAt: string | null }, now = Date.now()): TodoItem {
   return { kind: "offer", title: `Did ${first(c.candidate)} accept the offer?`, detail: c.jobTitle, cta: "Update", href: `/roles/${c.jobId}?c=${c.id}`, weight: 70 + Math.min(daysSince(c.decidedAt, now), 20) }
+}
+
+/** Booked interview → card props (components/InterviewCard). */
+export function ivCard(iv: ClientInterview) {
+  return {
+    id: iv.id, candidate: iv.candidate, jobId: iv.jobId, jobTitle: iv.jobTitle, shareCandidateId: iv.shareCandidateId, round: iv.round, mode: iv.mode,
+    start: iv.chosenStart!, durationMin: iv.durationMin, interviewer: iv.interviewer, meetLink: iv.meetLink, location: iv.location, candidateRsvp: iv.candidateRsvp, clientRsvp: iv.clientRsvp,
+  }
+}
+
+/** Waiting on the candidate (or GatiHire): one plain sentence + when it was sent. */
+export function waitingLine(iv: ClientInterview) {
+  const f = first(iv.candidate)
+  if (iv.candidateResponse === "not_interested") return `GatiHire is checking with ${f}`
+  if (iv.escalatedAt) return `GatiHire is following up with ${f}`
+  return iv.proposedSlots.length ? `Waiting for ${f} to pick a time` : `Waiting for ${f}'s free times`
 }

@@ -6,7 +6,6 @@ import type { BoardCandidate, BoardData } from "@/lib/data"
 import { ALLOWED_MOVES, COLUMNS, MOVE_VERB, STAGE_LABEL, canMove, type Stage } from "@/lib/stages"
 import { factValue, noticeDays } from "@/lib/summary"
 import { MATCH, keyFacts, prettyName, statusLine, whyLine } from "@/lib/candidate-ui"
-import TopBar from "./TopBar"
 import CandidateModal from "./CandidateModal"
 import MoveDialog, { type MoveSubmit } from "./MoveDialog"
 import { fmtIst } from "@/lib/interview"
@@ -68,7 +67,7 @@ function Row({ c, lastSeenAt, active, selected, onOpen, onToggle, onMove, onHove
       <div className="pt-rwhy" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {inReview && c.status === "pending" ? null : <span className={`pt-status ${st.tone}`}>{st.text}</span>}
         {s.resume_score != null ? <span><em>CV match {s.resume_score}/100</em></span> : null}
-        {match ? <span><em>{match}</em>{s.call_available ? " on the screening call" : ""}</span> : !s.call_available ? <span>No screening call — shared on CV</span> : null}
+        {match ? <span><em>{match}</em>{s.call_available ? " on the screening call" : ""}</span> : !s.call_available ? <span>Shared on CV, no screening call</span> : null}
         {why ? <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>“{why}”</span> : null}
       </div>
       <div className="pt-ractions" onClick={stop}>
@@ -325,12 +324,12 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
 
   return (
     <>
-      <TopBar clientName={viewer.clientName} viewerName={viewer.name} crumb={<><Link href="/">Home</Link><span aria-hidden>/</span><b>{data.title}</b></>} />
       <div className="pt-rolebar">
         <div style={{ minWidth: 0, flex: "1 1 260px" }}>
+          <nav className="pt-crumb" aria-label="Breadcrumb" style={{ marginBottom: 4 }}><Link href="/roles">Roles</Link><span aria-hidden>/</span><b>{data.title}</b></nav>
           <h1>{data.title}</h1>
           <p className="pt-sub">
-            {[data.location, `${data.candidates.length} shared with you`, pendingCount ? `${pendingCount} waiting for your decision` : "nothing waiting on you", newCount ? `${newCount} new since your last visit` : null].filter(Boolean).join(" · ")}
+            {[data.location, `${data.candidates.length} shared`, pendingCount ? `${pendingCount} to review` : "all reviewed", newCount ? `${newCount} new` : null].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="pt-tools">
@@ -376,7 +375,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
               </ul>
             ) : (
               <div className="pt-empty">
-                {q || filter !== "all" ? "No candidates match. Clear the search or filter." : tab === "shortlisted" ? "Nothing waiting on you here — you've reviewed everyone." : `Nobody in ${tabDef.label.toLowerCase()} yet.`}
+                {q || filter !== "all" ? "No candidates match. Clear the search or filter." : tab === "shortlisted" ? "You've reviewed everyone here." : `Nobody in ${tabDef.label.toLowerCase()} yet.`}
               </div>
             )}
           </main>
@@ -441,7 +440,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
                   ? <>We&apos;ve emailed {sent.names.length === 1 ? sent.names[0].split(" ")[0] : "each candidate"} your times ({sent.times.join(" · ")} IST). As soon as {sent.names.length === 1 ? "they pick" : "each picks"} one, you&apos;ll both get a calendar invite{sent.gatiMeet ? " with the Google Meet link" : ""}.</>
                   : <>We&apos;ve asked {sent.names.length === 1 ? sent.names[0].split(" ")[0] : "each candidate"} when they&apos;re free. You&apos;ll get their times by email and here, to pick one.</>}
               </p>
-              <p className="pt-small" style={{ marginTop: 8 }}>Usually within a few hours. If they don&apos;t reply, GatiHire follows up — you don&apos;t need to do anything.</p>
+              <p className="pt-small" style={{ marginTop: 8 }}>Usually within a few hours. If they don&apos;t reply, GatiHire follows up.</p>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end" }}><button className="pt-btn primary" onClick={() => setSent(null)}>Got it</button></div>
           </div>

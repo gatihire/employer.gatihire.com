@@ -367,7 +367,7 @@ export async function moveCandidate(
   if (!owned) return { ok: false, code: 404, error: "This candidate isn't shared with you." }
   const { row, share } = owned
   const from = (row.status || "pending") as Stage
-  if (from === "withdrawn") return { ok: false, code: 409, error: "GatiHire has withdrawn this candidate — they're no longer available.", status: from }
+  if (from === "withdrawn") return { ok: false, code: 409, error: "GatiHire has withdrawn this candidate. They're no longer available.", status: from }
   if (expected && expected !== from) {
     return { ok: false, code: 409, error: `${row.decided_by || "Someone on your team"} already moved this candidate to ${from.replace("_", " ")}. Refresh to see it.`, status: from }
   }
@@ -543,6 +543,10 @@ export interface ClientInterview {
   candidateResponse: string | null
   candidateNotifiedAt: string | null
   escalatedAt: string | null
+  /** Google Calendar RSVP: accepted | declined | tentative | needsAction | null */
+  candidateRsvp: string | null
+  clientRsvp: string | null
+  durationMin: number
 }
 
 /** Open and recent interviews for a client (latest per candidate+round). */
@@ -550,7 +554,7 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
   return versioned(clientId, "interviews", 60, async () => {
     const { data, error } = await supabaseAdmin
       .from("client_interviews")
-      .select("id, share_candidate_id, round, mode, status, proposed_slots, offered_slots, reschedule_by, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, meet_link, invite_status, host, offered_by, candidate_response, candidate_notified_at, escalated_at, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
+      .select("id, share_candidate_id, round, mode, status, proposed_slots, offered_slots, reschedule_by, chosen_slot, location_or_link, interviewer_name, outcome, created_at, confirmed_at, meet_link, invite_status, host, offered_by, candidate_response, candidate_notified_at, escalated_at, candidate_rsvp, client_rsvp, duration_min, shortlist_share_candidates:share_candidate_id (name, status, shortlist_shares:share_id (job_id, jobs:job_id (title)))")
       .eq("client_id", clientId)
       .neq("status", "cancelled")
       .gte("created_at", new Date(Date.now() - 90 * 86400_000).toISOString())
@@ -593,6 +597,9 @@ export async function listInterviews(clientId: string): Promise<ClientInterview[
         candidateResponse: r.candidate_response || null,
         candidateNotifiedAt: r.candidate_notified_at || null,
         escalatedAt: r.escalated_at || null,
+        candidateRsvp: r.candidate_rsvp || null,
+        clientRsvp: r.client_rsvp || null,
+        durationMin: Number(r.duration_min || 45),
       })
     }
     return out

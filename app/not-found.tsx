@@ -1,17 +1,15 @@
 import Link from "next/link"
-import TopBar from "@/components/TopBar"
+import Logo from "@/components/Logo"
 
 export default function NotFound() {
   return (
-    <>
-      <TopBar />
-      <main className="pt-scroll">
-        <div className="pt-wrap" style={{ maxWidth: 520, paddingTop: 64, display: "flex", flexDirection: "column", gap: 12 }}>
-          <h1 className="pt-h1">This page isn't available</h1>
-          <p className="pt-sub">It may not be shared with your company, or the link is wrong.</p>
-          <div><Link className="pt-btn" href="/">Go to your roles</Link></div>
-        </div>
-      </main>
-    </>
+    <main className="pt-scroll">
+      <div className="pt-wrap" style={{ maxWidth: 520, paddingTop: 48, display: "flex", flexDirection: "column", gap: 14 }}>
+        <Link href="/" style={{ marginBottom: 24 }}><Logo /></Link>
+        <h1 className="pt-h1">This page isn&apos;t available</h1>
+        <p className="pt-sub">It isn&apos;t shared with your company, or the link is wrong.</p>
+        <div><Link className="pt-btn primary" href="/">Go to Home</Link></div>
+      </div>
+    </main>
   )
 }

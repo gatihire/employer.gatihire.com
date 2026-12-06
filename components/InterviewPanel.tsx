@@ -80,7 +80,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
   const times = (
     <div className="pt-card pt-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} />
-      {mode === "reschedule" ? <input className="pt-input" placeholder="Why the change? (optional — shared with GatiHire)" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /> : null}
+      {mode === "reschedule" ? <input className="pt-input" placeholder="Reason for the change (optional)" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /> : null}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button className="pt-btn ghost" onClick={() => setMode("none")} disabled={busy}>Cancel</button>
         <button className="pt-btn primary" disabled={busy || !!slotErr} onClick={() => act({ action: "new_times", slots: draftsToSlots(drafts), reason }, `Sent. GatiHire will confirm one of these times with ${first}.`)}>{busy ? "Sending…" : "Send times"}</button>
@@ -95,7 +95,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
       {/* ── what needs doing now ── */}
       {c.status === "offer" ? (
         c.offerResponse ? (
-          <div className="pt-banner ok">Offer {c.offerResponse}{c.joiningDate ? ` · joining ${new Date(c.joiningDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}. Thanks — GatiHire has been told.</div>
+          <div className="pt-banner ok">Offer {c.offerResponse}{c.joiningDate ? ` · joining ${new Date(c.joiningDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}. GatiHire has been told.</div>
         ) : (
           <div className="pt-card pt-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <h3 className="pt-h3">Did {first} accept the offer?</h3>
@@ -105,7 +105,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             </div>
             {offer.response === "accepted" ? <label className="pt-field"><span>Joining date</span><input className="pt-input" type="date" value={offer.joining} onChange={(e) => setOffer({ ...offer, joining: e.target.value })} /></label> : null}
             {offer.response ? <input className="pt-input" placeholder={offer.response === "declined" ? "Why did they decline? (optional)" : "Anything we should know? (optional)"} value={offer.note} maxLength={500} onChange={(e) => setOffer({ ...offer, note: e.target.value })} /> : null}
-            <div><button className="pt-btn primary" disabled={!offer.response || busy} onClick={() => act({ action: "offer_response", response: offer.response, joiningDate: offer.joining || null, note: offer.note }, "Thanks — GatiHire has been told.")}>Save</button></div>
+            <div><button className="pt-btn primary" disabled={!offer.response || busy} onClick={() => act({ action: "offer_response", response: offer.response, joiningDate: offer.joining || null, note: offer.note }, "Saved. GatiHire has been told.")}>Save</button></div>
           </div>
         )
       ) : null}
@@ -140,7 +140,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
           ) : live.status === "reschedule_requested" ? (
             <>
               <div className="pt-banner">
-                {live.outcome === "candidate_no_show" ? `${first} didn't join. Try once more, or close it.` : live.rescheduleBy === "client" ? "Pick new times that suit you." : `${first} can't make those times${live.rescheduleReason ? ` — “${live.rescheduleReason}”` : ""}. Pick new ones.`}
+                {live.outcome === "candidate_no_show" ? `${first} didn't join. Try once more, or close it.` : live.rescheduleBy === "client" ? "Pick new times that suit you." : `${first} can't make those times${live.rescheduleReason ? ` (“${live.rescheduleReason}”)` : ""}. Pick new ones.`}
               </div>
               {mode === "times" ? times : (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -157,7 +157,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="pt-btn primary" disabled={!pick || busy} onClick={() => act({ action: "pick", start: pick }, "Confirmed. It's on your calendar invite.")}>Confirm this time</button>
-                <button className="pt-btn ghost" onClick={() => { setDrafts(defaultDrafts()); setMode("times") }}>None work — suggest mine</button>
+                <button className="pt-btn ghost" onClick={() => { setDrafts(defaultDrafts()); setMode("times") }}>Suggest other times</button>
               </div>
               {mode === "times" ? times : null}
             </>
@@ -182,14 +182,14 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             {list.map((iv) => (
               <li key={iv.id} className={iv.status === "completed" ? "done" : iv.status === "cancelled" ? "" : "now"}>
                 <div>
-                  <div className="pt-strong">{roundName(iv.round)} · {iv.status === "confirmed" && iv.chosenStart ? fmtIst(iv.chosenStart) : iv.status === "cancelled" ? "cancelled" : iv.status === "completed" ? `done${iv.outcome ? ` — ${OUTCOMES.find((o) => o.id === iv.outcome)?.label.toLowerCase()}` : ""}` : "being arranged"}</div>
+                  <div className="pt-strong">{roundName(iv.round)} · {iv.status === "confirmed" && iv.chosenStart ? fmtIst(iv.chosenStart) : iv.status === "cancelled" ? "cancelled" : iv.status === "completed" ? `done${iv.outcome ? ` · ${OUTCOMES.find((o) => o.id === iv.outcome)?.label.toLowerCase()}` : ""}` : "being arranged"}</div>
                   <div className="pt-small">Requested {new Date(iv.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}{iv.createdBy ? ` by ${iv.createdBy}` : ""}{iv.outcomeNote ? ` · “${iv.outcomeNote}”` : ""}</div>
                 </div>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="pt-sub">No interviews yet. Choose <b>Interview</b> to suggest times — GatiHire confirms one with {first} and sends you the invite.</p>
+          <p className="pt-sub">No interviews yet. Choose <b>Interview</b> and suggest a few times. {first} picks one and everyone gets the invite.</p>
         )}
       </div>
     </section>

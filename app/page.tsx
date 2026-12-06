@@ -1,217 +1,178 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { getViewer, otherCompanies } from "@/lib/auth/viewer"
-import { listInterviews, listRoles, pendingOffers, recentActivity, type ActivityItem, type ClientInterview, type RoleSummary } from "@/lib/data"
-import { buildTodo, daysSince, fmtWhen, offerTodo, roundName, upcoming, waitingOnGatiHire } from "@/lib/home"
+import { getViewer } from "@/lib/auth/viewer"
+import { recentActivity, type ActivityItem, type RoleSummary } from "@/lib/data"
+import { ivCard, roundName, upcoming, waitingLine, waitingOnGatiHire } from "@/lib/home"
+import { loadWorkspace } from "@/lib/nav"
+import { ago } from "@/lib/candidate-ui"
 import { REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
-import TopBar from "@/components/TopBar"
-import HowItWorks from "@/components/HowItWorks"
+import Shell from "@/components/Shell"
+import InterviewCard from "@/components/InterviewCard"
+import { Icon, type IconName } from "@/components/Icon"
 
 export const dynamic = "force-dynamic"
 
-function ago(iso: string) {
-  const m = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
-  if (m < 60) return `${m} min ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h} h ago`
-  const d = Math.floor(h / 24)
-  return d === 1 ? "yesterday" : `${d} days ago`
+function verb(t: string, reason: string | null) {
+  if (t === "undo") return "undid a change for"
+  const st = t.split(":")[1] as Stage
+  if (st === "rejected") return `marked not a fit${reason ? ` (${REJECT_REASONS.find((r) => r.id === reason)?.label?.toLowerCase() || reason})` : ""}:`
+  if (st === "on_hold") return "put on hold:"
+  return `moved to ${(STAGE_LABEL[st] || st).toLowerCase()}:`
 }
-const MODE: Record<string, string> = { video: "Video call", phone: "Phone call", in_person: "In person" }
 
-function RoleRow({ r }: { r: RoleSummary }) {
-  const c = r.counts
-  const inInterview = c.interview_r1 + c.interview_r2
-  const parts = [
-    c.pending ? <><b>{c.pending}</b> to review</> : null,
-    c.on_hold ? <><b>{c.on_hold}</b> on hold</> : null,
-    inInterview ? <><b>{inInterview}</b> in interviews</> : null,
-    c.offer ? <><b>{c.offer}</b> offer{c.offer === 1 ? "" : "s"}</> : null,
-    c.rejected ? <><b>{c.rejected}</b> not selected</> : null,
-  ].filter(Boolean)
+const SEG: { key: string; label: string; cls: string; n: (r: RoleSummary) => number }[] = [
+  { key: "review", label: "To review", cls: "seg-review", n: (r) => r.counts.pending },
+  { key: "hold", label: "On hold", cls: "seg-hold", n: (r) => r.counts.on_hold },
+  { key: "iv", label: "Interviewing", cls: "seg-iv", n: (r) => r.counts.interview_r1 + r.counts.interview_r2 },
+  { key: "offer", label: "Offer", cls: "seg-offer", n: (r) => r.counts.offer },
+  { key: "no", label: "Not a fit", cls: "seg-no", n: (r) => r.counts.rejected },
+]
+
+function Pipeline({ r }: { r: RoleSummary }) {
+  const parts = SEG.map((s) => ({ ...s, v: s.n(r) })).filter((s) => s.v > 0)
+  const total = parts.reduce((n, p) => n + p.v, 0) || 1
   return (
-    <li>
-      <Link className="pt-role" href={`/roles/${r.jobId}`}>
-        <div className="pt-role-title">
-          {r.title}{r.location ? <span className="pt-sub" style={{ fontWeight: 400 }}> · {r.location}</span> : null}
-          {r.newSinceVisit > 0 && r.lastSeenAt ? <> <span className="pt-new">{r.newSinceVisit} new</span></> : null}
+    <Link href={`/roles/${r.jobId}`} className="pt-pipe">
+      <div className="pt-pipe-top">
+        <div style={{ minWidth: 0 }}>
+          <div className="pt-pipe-title">{r.title}{r.newSinceVisit > 0 && r.lastSeenAt ? <span className="pt-new" style={{ marginLeft: 8 }}>{r.newSinceVisit} new</span> : null}</div>
+          <div className="pt-small">{[r.location, `${r.total} shared`, `last ${ago(r.lastSharedAt)}`].filter(Boolean).join(" · ")}</div>
         </div>
-        <div className="pt-role-right">
-          <span className={`pt-btn sm${c.pending ? " primary" : ""}`} aria-hidden>{c.pending ? "Review" : "Open"}</span>
-        </div>
-        <div className="pt-role-meta">
-          {parts.length ? parts.map((p, i) => <span key={i}>{i ? " · " : ""}{p}</span>) : "No candidates yet"}
-          <span className="pt-sub"> · {r.total} shared, last {ago(r.lastSharedAt)}</span>
-        </div>
-      </Link>
-    </li>
+        <span className={`pt-btn sm${r.counts.pending ? " primary" : ""}`}>{r.counts.pending ? `Review ${r.counts.pending}` : "Open"}</span>
+      </div>
+      <div className="pt-bar" aria-hidden>{parts.map((p) => <i key={p.key} className={p.cls} style={{ width: `${(p.v / total) * 100}%` }} />)}</div>
+      <div className="pt-legend">{parts.map((p) => <span key={p.key}><i className={p.cls} />{p.label} <b>{p.v}</b></span>)}</div>
+    </Link>
   )
 }
 
-function DateBox({ iso }: { iso: string }) {
-  const d = new Date(iso)
-  const day = d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })
-  const mon = d.toLocaleDateString("en-IN", { month: "short", weekday: "short", timeZone: "Asia/Kolkata" })
-  return <div className="pt-date" aria-hidden><b>{day}</b><span>{mon}</span></div>
-}
-
-function Upcoming({ items }: { items: ClientInterview[] }) {
-  return (
-    <section className="pt-section" aria-label="Upcoming interviews">
-      <div className="pt-section-head"><h2 className="pt-h2">Upcoming interviews</h2><span className="pt-small">Times in IST</span></div>
-      <ul className="pt-list">
-        {items.map((iv) => (
-          <li key={iv.id} className="pt-when">
-            <DateBox iso={iv.chosenStart!} />
-            <div>
-              <div className="pt-strong">{iv.candidate} · {roundName(iv.round)}</div>
-              <div className="pt-small">
-                {fmtWhen(iv.chosenStart!)} · {iv.jobTitle}
-                {iv.mode ? ` · ${MODE[iv.mode] || iv.mode}` : ""}{iv.interviewer ? ` · with ${iv.interviewer}` : ""}
-              </div>
-              {iv.meetLink ? <div className="pt-small"><a href={iv.meetLink} target="_blank" rel="noopener noreferrer" className="pt-link">Join Google Meet</a></div> : iv.location ? <div className="pt-small">{/^https?:\/\//.test(iv.location) ? <a href={iv.location} target="_blank" rel="noopener noreferrer" className="pt-link">Join link</a> : iv.location}</div> : null}
-            </div>
-            <Link className="pt-btn sm" href={`/roles/${iv.jobId}?c=${iv.shareCandidateId}`}>Open</Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+function Stat({ href, icon, n, label, attn }: { href?: string; icon: IconName; n: number; label: string; attn?: boolean }) {
+  const inner = (
+    <>
+      <span className="pt-stat-ic"><Icon name={icon} size={18} /></span>
+      <span className="pt-stat-t"><b>{n}</b><span>{label}</span></span>
+    </>
   )
-}
-
-function Waiting({ items }: { items: ClientInterview[] }) {
-  return (
-    <section className="pt-section" aria-label="Waiting on GatiHire">
-      <div className="pt-section-head"><h2 className="pt-h2">Waiting on candidates</h2></div>
-      <ul className="pt-list">
-        {items.map((iv) => (
-          <li key={iv.id} className="pt-when" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
-            <div>
-              <div className="pt-strong">
-                {iv.candidateResponse === "not_interested" ? `GatiHire is checking with ${iv.candidate}`
-                  : iv.escalatedAt ? `GatiHire is following up with ${iv.candidate}`
-                  : iv.proposedSlots.length ? `Waiting for ${iv.candidate} to pick a time` : `Waiting for ${iv.candidate}'s times`}
-              </div>
-              <div className="pt-small">
-                {roundName(iv.round)} · {iv.jobTitle} · {iv.candidateNotifiedAt ? `sent ${ago(iv.candidateNotifiedAt)}` : `requested ${ago(iv.createdAt)}`}
-                {iv.proposedSlots.length ? ` · your times: ${iv.proposedSlots.slice(0, 3).map((s) => fmtWhen(s.start)).join(", ")}` : ""}
-              </div>
-            </div>
-            <span className="pt-status gh">{iv.escalatedAt || iv.candidateResponse === "not_interested" ? "GatiHire on it" : "With candidate"}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Activity({ items }: { items: ActivityItem[] }) {
-  if (!items.length) return null
-  const verb = (t: string, reason: string | null) => {
-    if (t === "undo") return "undid a change for"
-    const st = t.split(":")[1] as Stage
-    if (st === "rejected") return `marked not selected${reason ? ` (${REJECT_REASONS.find((r) => r.id === reason)?.label?.toLowerCase() || reason})` : ""}:`
-    if (st === "on_hold") return "put on hold:"
-    return `moved to ${(STAGE_LABEL[st] || st).toLowerCase()}:`
-  }
-  return (
-    <section className="pt-section" aria-label="Recent activity">
-      <h2 className="pt-h2">Your team&apos;s recent decisions</h2>
-      <ul className="pt-list pt-activity">
-        {items.slice(0, 5).map((a, i) => (
-          <li key={i}>
-            <span><strong>{a.who.split(" ")[0]}</strong> {verb(a.type, a.reason)} <strong>{a.candidate}</strong>{a.jobTitle ? ` · ${a.jobTitle}` : ""}</span>
-            <span className="pt-small" style={{ whiteSpace: "nowrap" }}>{ago(a.at)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
+  const cls = `pt-stat${attn && n ? " attn" : ""}${n ? "" : " zero"}`
+  return href ? <Link href={href} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>
 }
 
 export default async function Home() {
   const viewer = await getViewer()
   if (!viewer) redirect("/login")
-  let roles: RoleSummary[] = []
+  const ws = await loadWorkspace(viewer)
   let activity: ActivityItem[] = []
-  let interviews: ClientInterview[] = []
-  let offers: Awaited<ReturnType<typeof pendingOffers>> = []
-  let others: { contactId: string; clientName: string }[] = []
-  let failed = false
-  try {
-    ;[roles, activity, interviews, others, offers] = await Promise.all([
-      listRoles(viewer.clientId, viewer.contactId),
-      recentActivity(viewer.clientId),
-      listInterviews(viewer.clientId),
-      otherCompanies(viewer),
-      pendingOffers(viewer.clientId),
-    ])
-  } catch {
-    failed = true
-  }
-  const todo = [...buildTodo(roles, interviews), ...offers.map((o) => offerTodo(o))].sort((a, b) => b.weight - a.weight)
-  const next = upcoming(interviews)
-  const waiting = waitingOnGatiHire(interviews)
+  try { activity = await recentActivity(viewer.clientId) } catch {}
+
+  const next = upcoming(ws.interviews)
+  const waiting = waitingOnGatiHire(ws.interviews)
+  const toReview = ws.roles.reduce((n, r) => n + r.counts.pending, 0)
+  const interviewing = ws.roles.reduce((n, r) => n + r.counts.interview_r1 + r.counts.interview_r2, 0)
   const first = viewer.name.split(" ")[0]
   const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }))
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
+  const top = ws.todo[0]
+  const rest = ws.todo.slice(1)
 
   return (
-    <>
-      <TopBar clientName={viewer.clientName} viewerName={viewer.name} otherCompanies={others} />
-      <main className="pt-scroll">
-        <div className="pt-wrap" style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-          <header style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <p className="pt-sub">{hello}, {first}</p>
-            <h1 className="pt-h1">
-              {failed ? "Your hiring with GatiHire" : todo.length ? `You have ${todo.length} thing${todo.length === 1 ? "" : "s"} to do` : "You're all caught up"}
-            </h1>
-            {!failed && !todo.length && roles.length ? <p className="pt-sub">We&apos;ll email you when GatiHire shares new candidates or needs something from you.</p> : null}
-          </header>
+    <Shell active="home" viewer={viewer} others={ws.others} counts={ws.counts}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <section className="pt-hero">
+          <div>
+            <p className="pt-hero-k">{hello}, {first}</p>
+            <h1>{ws.failed ? "Your hiring with GatiHire" : top ? top.title : ws.roles.length ? "You're all caught up" : "Welcome to GatiHire"}</h1>
+            <p className="pt-hero-d">
+              {ws.failed ? "We couldn't load your workspace. Refresh to try again."
+                : top ? top.detail
+                : ws.roles.length ? "We'll email you when there's something new."
+                : "Your shortlisted candidates will appear here. We email you when they're ready."}
+            </p>
+          </div>
+          {top ? <Link href={top.href} className="pt-btn attn lg">{top.cta}<Icon name="arrow" size={16} /></Link> : null}
+        </section>
 
-          {failed ? (
-            <div className="pt-empty">We couldn&apos;t load your roles just now. Refresh the page to try again.</div>
-          ) : roles.length === 0 ? (
-            <div className="pt-empty">
-              <p className="pt-strong" style={{ marginBottom: 4 }}>No candidates shared yet</p>
-              When GatiHire shortlists candidates for your roles, they&apos;ll appear here and you&apos;ll get an email.
+        {!ws.failed && ws.roles.length ? (
+          <>
+            <div className="pt-stats">
+              <Stat href="/roles" icon="check" n={toReview} label="To review" attn />
+              <Stat href="/interviews" icon="calendar" n={ws.counts.interviews} label="Interviews this week" />
+              <Stat href="/interviews?tab=scheduling" icon="clock" n={waiting.length} label="Being scheduled" />
+              <Stat icon="team" n={interviewing} label="In interviews" />
             </div>
-          ) : (
-            <>
-              <HowItWorks />
 
-              {todo.length ? (
-                <section className="pt-section" aria-label="Your to-do">
-                  <h2 className="pt-h2">Your to-do</h2>
-                  <ul className="pt-list">
-                    {todo.map((t, i) => (
-                      <li key={i} className="pt-todo">
-                        <span className={`pt-todo-ic${t.kind === "review" ? "" : " iv"}`} aria-hidden>{t.kind === "review" ? "✓" : t.kind === "feedback" ? "★" : t.kind === "offer" ? "₹" : "⟳"}</span>
-                        <span className="pt-todo-t">{t.title}</span>
-                        <Link className="pt-btn primary" href={t.href}>{t.cta}</Link>
-                        <span className="pt-todo-d">{t.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
+            <div className="pt-home">
+              <div>
+                {rest.length ? (
+                  <section className="pt-section" aria-label="Also to do">
+                    <h2 className="pt-h2">Also to do</h2>
+                    <ul className="pt-list">
+                      {rest.map((t, i) => (
+                        <li key={i} className="pt-todo">
+                          <span className="pt-todo-ic iv" aria-hidden><Icon name={t.kind === "review" ? "check" : "calendar"} size={16} /></span>
+                          <span className="pt-todo-t">{t.title}</span>
+                          <Link className="pt-btn" href={t.href}>{t.cta}</Link>
+                          <span className="pt-todo-d">{t.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                <section className="pt-section" aria-label="Your roles">
+                  <div className="pt-section-head"><h2 className="pt-h2">Your roles</h2><Link href="/roles" className="pt-link" style={{ fontSize: 13.5 }}>All roles</Link></div>
+                  <div className="pt-pipes">{ws.roles.slice(0, 5).map((r) => <Pipeline key={r.jobId} r={r} />)}</div>
                 </section>
-              ) : null}
 
-              {next.length ? <Upcoming items={next} /> : null}
-              {waiting.length ? <Waiting items={waiting} /> : null}
+                {waiting.length ? (
+                  <section className="pt-section" aria-label="Being scheduled">
+                    <h2 className="pt-h2">Being scheduled</h2>
+                    <ul className="pt-list">
+                      {waiting.slice(0, 5).map((iv) => (
+                        <li key={iv.id} className="pt-mini">
+                          <span className="pt-status gh">{waitingLine(iv)}</span>
+                          <span className="pt-small">{roundName(iv.round)} · {iv.jobTitle} · {iv.candidateNotifiedAt ? `sent ${ago(iv.candidateNotifiedAt)}` : `requested ${ago(iv.createdAt)}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </div>
 
-              <section className="pt-section" aria-label="Your roles">
-                <div className="pt-section-head">
-                  <h2 className="pt-h2">Your roles</h2>
-                  <span className="pt-small">{roles.length} role{roles.length === 1 ? "" : "s"} · oldest waiting {Math.max(0, ...roles.map((r) => daysSince(r.oldestPendingAt)))} days</span>
-                </div>
-                <ul className="pt-list pt-roles">{roles.map((r) => <RoleRow key={r.jobId} r={r} />)}</ul>
-              </section>
+              <div>
+                <section className="pt-section" aria-label="Next interviews">
+                  <div className="pt-section-head"><h2 className="pt-h2">Next interviews</h2>{next.length ? <Link href="/interviews" className="pt-link" style={{ fontSize: 13.5 }}>See all</Link> : null}</div>
+                  {next.length ? (
+                    <ul className="pt-list pt-compact">{next.slice(0, 3).map((iv) => <InterviewCard key={iv.id} iv={ivCard(iv)} />)}</ul>
+                  ) : (
+                    <div className="pt-card pt-pad pt-how2">
+                      <p className="pt-strong">No interviews booked yet</p>
+                      <ol>
+                        <li><b>1</b><span>Choose <em>Interview</em> on a candidate and suggest 2 or 3 times.</span></li>
+                        <li><b>2</b><span>The candidate picks one. Everyone gets a Google Calendar invite.</span></li>
+                        <li><b>3</b><span>Join on Google Meet from here or from the invite.</span></li>
+                      </ol>
+                    </div>
+                  )}
+                </section>
 
-              <Activity items={activity} />
-            </>
-          )}
-        </div>
-      </main>
-    </>
+                {activity.length ? (
+                  <section className="pt-section" aria-label="Team activity">
+                    <h2 className="pt-h2">Team activity</h2>
+                    <ul className="pt-list pt-activity">
+                      {activity.slice(0, 5).map((a, i) => (
+                        <li key={i}>
+                          <span><strong>{a.who.split(" ")[0]}</strong> {verb(a.type, a.reason)} <strong>{a.candidate}</strong></span>
+                          <span className="pt-small" style={{ whiteSpace: "nowrap" }}>{ago(a.at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </Shell>
   )
 }
