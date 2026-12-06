@@ -4,6 +4,7 @@ import { getViewer } from "@/lib/auth/viewer"
 import { loadWorkspace } from "@/lib/nav"
 import { ago } from "@/lib/candidate-ui"
 import Shell from "@/components/Shell"
+import { supabaseAdmin } from "@/lib/supabaseAdmin"
 
 export const dynamic = "force-dynamic"
 
@@ -11,12 +12,32 @@ export default async function RolesPage() {
   const viewer = await getViewer()
   if (!viewer) redirect("/login?next=/roles")
   const ws = await loadWorkspace(viewer)
+  // Roles this client asked for that have no candidates shared yet.
+  const shared = new Set(ws.roles.map((r) => r.jobId))
+  const { data: req } = await supabaseAdmin.from("jobs").select("id, title, city, location, status, openings, created_at").eq("client_id", viewer.clientId).eq("source", "client_portal").order("created_at", { ascending: false }).limit(20)
+  const requested = ((req || []) as any[]).filter((j) => !shared.has(j.id))
   return (
-    <Shell active="roles" viewer={viewer} others={ws.others} counts={ws.counts} title="Roles">
+    <Shell active="roles" viewer={viewer} others={ws.others} counts={ws.counts} title="Roles" actions={<Link className="pt-btn primary" href="/roles/new">Request a new role</Link>}>
+      {requested.length ? (
+        <section className="pt-section" style={{ marginBottom: 24 }}>
+          <h2 className="pt-h2">Requested roles</h2>
+          <ul className="pt-list">
+            {requested.map((j) => (
+              <li key={j.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 18px" }}>
+                <div>
+                  <div className="pt-strong">{j.title}</div>
+                  <div className="pt-small">{[j.city || j.location, j.openings > 1 ? `${j.openings} openings` : null, `requested ${ago(j.created_at)}`].filter(Boolean).join(" · ")}</div>
+                </div>
+                <span className={`pt-status ${j.status === "open" ? "ok" : "gh"}`}>{j.status === "open" ? "Sourcing candidates" : "GatiHire is reviewing"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {ws.failed ? (
         <div className="pt-empty">We couldn&apos;t load your roles. Refresh to try again.</div>
       ) : !ws.roles.length ? (
-        <div className="pt-empty"><p className="pt-strong" style={{ marginBottom: 6 }}>No roles yet</p><p>Roles appear here once GatiHire shares candidates with you.</p></div>
+        <div className="pt-empty"><p className="pt-strong" style={{ marginBottom: 6 }}>No roles yet</p><p style={{ marginBottom: 14 }}>Tell us who you need to hire and we&apos;ll start sourcing.</p><Link className="pt-btn primary" href="/roles/new">Request a new role</Link></div>
       ) : (
         <table className="pt-rtable">
           <thead>

@@ -88,7 +88,8 @@ export default async function Home() {
                 : "Your shortlisted candidates will appear here. We email you when they're ready."}
             </p>
           </div>
-          {top ? <Link href={top.href} className="pt-btn attn lg">{top.cta}<Icon name="arrow" size={16} /></Link> : null}
+          {top ? <Link href={top.href} className="pt-btn attn lg">{top.cta}<Icon name="arrow" size={16} /></Link>
+            : !ws.failed && !ws.roles.length ? <Link href="/roles/new" className="pt-btn attn lg">Request a role<Icon name="arrow" size={16} /></Link> : null}
         </section>
 
         {!ws.failed && ws.roles.length ? (

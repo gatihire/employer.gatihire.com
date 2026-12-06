@@ -8,6 +8,7 @@ import { factValue, noticeDays } from "@/lib/summary"
 import { prettyName, statusLine } from "@/lib/candidate-ui"
 import { snapshot } from "@/lib/snapshot"
 import { FactChips, Signals } from "./Snapshot"
+import CompareModal from "./CompareModal"
 import CandidateModal from "./CandidateModal"
 import MoveDialog, { type MoveSubmit } from "./MoveDialog"
 import { fmtIst } from "@/lib/interview"
@@ -162,6 +163,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
   const [live, setLive] = useState("")
   const isPhone = useIsPhone()
   const cards = useCardCache()
+  const [comparing, setComparing] = useState(false)
   const effView: View = isPhone ? "list" : view
 
   useEffect(() => {
@@ -415,8 +417,20 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
         <div className="pt-bulk" role="toolbar" aria-label="Selected candidates">
           <span style={{ fontWeight: 600, fontSize: 13.5 }}>{selectedList.length} selected</span>
           {bulkMoves.map((to) => <button key={to} className={`pt-btn ${to === "interview_r1" ? "primary" : ""}`} onClick={() => askMove([...selected], to)}>{MOVE_VERB[to]}</button>)}
+          {selectedList.length >= 2 && selectedList.length <= 3 ? <button className="pt-btn" onClick={() => setComparing(true)}>Compare</button> : selectedList.length === 1 ? <span className="pt-small hide-sm" style={{ color: "rgba(255,255,255,.75)" }}>Select 2–3 to compare</span> : null}
           <button className="pt-btn" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
+      ) : null}
+
+      {comparing && selectedList.length >= 2 ? (
+        <CompareModal
+          list={selectedList.slice(0, 3)}
+          cards={{ get: (id) => cards.get(id) }}
+          load={cards.load}
+          onClose={() => setComparing(false)}
+          onOpen={(id) => { setComparing(false); openCandidate(id) }}
+          onMove={(id, to) => { setComparing(false); askMove([id], to) }}
+        />
       ) : null}
 
       {open ? (
