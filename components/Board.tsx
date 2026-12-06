@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { BoardCandidate, BoardData } from "@/lib/data"
 import { ALLOWED_MOVES, COLUMNS, MOVE_VERB, STAGE_LABEL, canMove, type Stage } from "@/lib/stages"
 import { factValue, noticeDays } from "@/lib/summary"
-import { MATCH, keyFacts, prettyName, statusLine, whyLine } from "@/lib/candidate-ui"
+import { prettyName, statusLine } from "@/lib/candidate-ui"
+import { snapshot } from "@/lib/snapshot"
+import { FactChips, Signals } from "./Snapshot"
 import CandidateModal from "./CandidateModal"
 import MoveDialog, { type MoveSubmit } from "./MoveDialog"
 import { fmtIst } from "@/lib/interview"
@@ -32,6 +34,8 @@ function useIsPhone() {
   return phone
 }
 
+const snapOf = (c: BoardCandidate) => snapshot({ ...c.summary, hr_note: c.hrNote })
+
 const isNew = (c: BoardCandidate, lastSeenAt: string | null) => !c.viewedAt && (!lastSeenAt || c.sharedAt > lastSeenAt)
 
 // ── list row ────────────────────────────────────────────────────────────────
@@ -42,8 +46,7 @@ function Row({ c, lastSeenAt, active, selected, onOpen, onToggle, onMove, onHove
 }) {
   const s = c.summary
   const st = statusLine(c)
-  const why = whyLine(c)
-  const match = s.verdict ? MATCH[s.verdict] : null
+  const snap = snapOf(c)
   const moves = ALLOWED_MOVES[c.status] || []
   const canAct = c.status !== "withdrawn" && moves.length > 0
   const forward = moves.find((m) => m !== "rejected" && m !== "on_hold")
@@ -61,14 +64,13 @@ function Row({ c, lastSeenAt, active, selected, onOpen, onToggle, onMove, onHove
       {canAct ? <input type="checkbox" checked={selected} onClick={stop} onChange={onToggle} aria-label={`Select ${s.headline.name}`} /> : <span />}
       <div style={{ minWidth: 0 }}>
         <div className="pt-rname">{prettyName(s.headline.name)}{isNew(c, lastSeenAt) ? <span className="pt-new">New</span> : null}{c.updatedAt ? <span className="pt-new" style={{ background: "var(--gh-soft)", color: "var(--gh)" }}>Updated</span> : null}</div>
-        <div className="pt-rhead">{[s.headline.current_role, s.headline.current_company && `at ${s.headline.current_company}`].filter(Boolean).join(" ") || "—"}</div>
-        <div className="pt-rfacts">{keyFacts(c).map((f) => <span key={f.label}><b>{f.label}</b>{f.value}</span>)}</div>
+        <div className="pt-rhead">{snap.role || "Role not stated"}</div>
+        <FactChips s={snap} />
       </div>
-      <div className="pt-rwhy" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div className="pt-rwhy" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <Signals s={snap} />
+        {snap.why ? <span className="pt-why">{snap.why}</span> : null}
         {inReview && c.status === "pending" ? null : <span className={`pt-status ${st.tone}`}>{st.text}</span>}
-        {s.resume_score != null ? <span><em>CV match {s.resume_score}/100</em></span> : null}
-        {match ? <span><em>{match}</em>{s.call_available ? " on the screening call" : ""}</span> : !s.call_available ? <span>Shared on CV, no screening call</span> : null}
-        {why ? <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>“{why}”</span> : null}
       </div>
       <div className="pt-ractions" onClick={stop}>
         {c.status === "pending" ? (
@@ -112,9 +114,8 @@ function Card({ c, lastSeenAt, active, menuOpen, onOpen, onMenu, onPick, onHover
 }) {
   const s = c.summary
   const st = statusLine(c)
-  const match = s.verdict ? MATCH[s.verdict] : null
+  const snap = snapOf(c)
   const canAct = c.status !== "withdrawn" && (ALLOWED_MOVES[c.status] || []).length > 0
-  const exp = factValue(s, "Expected CTC")
   return (
     <div role="button" tabIndex={0} className={`pt-kcard${c.status === "withdrawn" ? " muted" : ""}`} aria-current={active}
       onClick={onOpen} onMouseEnter={onHover} onFocus={onHover}
@@ -124,8 +125,9 @@ function Card({ c, lastSeenAt, active, menuOpen, onOpen, onMenu, onPick, onHover
         {isNew(c, lastSeenAt) ? <span className="pt-new">New</span> : null}
         {canAct ? <button className="pt-kmore" aria-label={`Move ${s.headline.name}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => { e.stopPropagation(); onMenu(!menuOpen) }}>⋯</button> : null}
       </div>
-      <div className="pt-kmeta">{[s.headline.current_role, s.headline.current_company].filter(Boolean).join(" · ") || "—"}</div>
-      <div className="pt-kmeta">{[s.headline.experience_years != null ? `${s.headline.experience_years} yrs` : null, exp ? `expects ${exp}` : null, match].filter(Boolean).join(" · ")}</div>
+      <div className="pt-kmeta">{snap.role || "Role not stated"}</div>
+      <Signals s={snap} size="sm" showNoCall={false} />
+      <FactChips s={snap} max={3} />
       <div className="pt-kfoot"><span className={`pt-status ${st.tone}`} style={{ whiteSpace: "normal" }}>{st.text}</span></div>
       {menuOpen ? <MoveMenu c={c} onPick={onPick} onClose={() => onMenu(false)} /> : null}
     </div>

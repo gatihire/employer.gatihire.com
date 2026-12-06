@@ -4,8 +4,11 @@ import CallPlayer from "./CallPlayer"
 import { Fragment, useEffect, useRef, useState } from "react"
 import type { BoardCandidate } from "@/lib/data"
 import type { ClientCard } from "@/lib/card/client-card"
-import { ALLOWED_MOVES, MOVE_VERB, REJECT_REASONS, type Stage } from "@/lib/stages"
-import { MATCH, ago, fmtDate, fmtWhen, initials, prettyName, statusLine } from "@/lib/candidate-ui"
+import { ALLOWED_MOVES, MOVE_VERB, REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
+import { ago, fmtDate, fmtWhen, initials, prettyName, statusLine } from "@/lib/candidate-ui"
+import { snapshot } from "@/lib/snapshot"
+import { FactChips, Signals } from "./Snapshot"
+import { Icon } from "./Icon"
 import ResumeModal from "./ResumeModal"
 import InterviewPanel from "./InterviewPanel"
 
@@ -82,7 +85,6 @@ export default function CandidateModal({
   const st = statusLine(c)
   const reason = c.reason ? REJECT_REASONS.find((r) => r.id === c.reason)?.label : null
   const forward = moves.filter((m) => m !== "rejected" && m !== "on_hold")
-  const match = c.summary.verdict ? MATCH[c.summary.verdict] : null
   const asked = card ? card.call.evidence.filter((e) => e.status !== "not_asked") : []
 
   const openCall = () => {
@@ -98,84 +100,44 @@ export default function CandidateModal({
     setTimeout(() => lineRefs.current[idx]?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)
   }
 
-  const dl: [string, string | null][] = [
-    ["Current role", [head.current_role, head.current_company && `at ${head.current_company}`].filter(Boolean).join(" ") || null],
-    ["Experience", head.experience_years != null ? `${head.experience_years} years` : null],
-    ["Location", head.location],
-    ...facts.map((f) => [f.label, f.value] as [string, string]),
-    ["Shared", fmtDate(c.sharedAt)],
-  ]
+  const snap = snapshot({ ...c.summary, hr_note: c.hrNote })
+  const factRows = facts.filter((f) => f.value)
 
   return (
     <div className="pt-scrim drawer" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pt-modal pt-drawer" role="dialog" aria-modal="true" aria-label={`${head.name}`} ref={ref} tabIndex={-1}>
-        <div className="pt-modal-head">
-          <span className="pt-small">{position}</span>
-          <button className="pt-btn sm ghost" onClick={onPrev || undefined} disabled={!onPrev} title="Previous (K)">← Previous</button>
-          <button className="pt-btn sm ghost" onClick={onNext || undefined} disabled={!onNext} title="Next (J)">Next →</button>
-          <span style={{ marginLeft: "auto" }} />
-          <button className="pt-btn sm" onClick={onClose} aria-label="Close">Close</button>
-        </div>
-
-        <div className="pt-modal-body">
-          {/* left: who, facts, contact, decision */}
-          <aside className="pt-side">
-            <div className="pt-side-in">
-              <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-                <div className="pt-avatar" aria-hidden>{initials(head.name)}</div>
-                <div style={{ minWidth: 0 }}>
-                  <h2 className="pt-name">{head.name}</h2>
-                  {match ? <div className="pt-small">{match} from the screening call</div> : null}
-                </div>
-              </div>
-              <div>
+      <div className="pt-modal pt-drawer pt-prof" role="dialog" aria-modal="true" aria-label={`${head.name}`} ref={ref} tabIndex={-1}>
+        <header className="pt-prof-head">
+          <div className="pt-prof-nav">
+            <button className="pt-iconbtn" onClick={onPrev || undefined} disabled={!onPrev} title="Previous (K)" aria-label="Previous candidate">‹</button>
+            <span className="pt-small">{position}</span>
+            <button className="pt-iconbtn" onClick={onNext || undefined} disabled={!onNext} title="Next (J)" aria-label="Next candidate">›</button>
+            <span style={{ marginLeft: "auto" }} />
+            <button className="pt-btn sm" onClick={onClose} aria-label="Close">Close</button>
+          </div>
+          <div className="pt-hero2">
+            <div className="pt-avatar lg" aria-hidden>{initials(head.name)}</div>
+            <div className="pt-hero2-main">
+              <div className="pt-hero2-top">
+                <h2 className="pt-name">{head.name}</h2>
                 <span className={`pt-status ${st.tone}`}>{st.text}</span>
-                {c.decidedAt && c.status !== "pending" ? (
-                  <p className="pt-small" style={{ marginTop: 4 }}>
-                    {c.decidedBy || "Your team"} · {ago(c.decidedAt)}{reason ? ` · ${reason}` : ""}{c.note ? ` · “${c.note}”` : ""}
-                  </p>
-                ) : null}
-                {onUndo && c.undoUntil && new Date(c.undoUntil).getTime() > Date.now() ? <button className="pt-link" style={{ fontSize: 13, marginTop: 4 }} onClick={onUndo}>Undo this decision</button> : null}
-                {c.updatedAt ? <p className="pt-small" style={{ marginTop: 4 }}>GatiHire updated this profile {ago(c.updatedAt)}</p> : null}
               </div>
-              <dl className="pt-dl">
-                {dl.filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
-              </dl>
-              {card ? (
-                <div className="pt-section" style={{ gap: 8 }}>
-                  <span className="pt-label">Contact</span>
-                  <div className="pt-contact">
-                    {phone ? <a className="pt-btn sm" href={`tel:${phone}`}>Call</a> : null}
-                    {phone ? <a className="pt-btn sm" href={`https://wa.me/${phone.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}
-                    {card.contact.email ? <a className="pt-btn sm" href={`mailto:${card.contact.email}`}>Email</a> : null}
-                  </div>
-                  <span className="pt-small" style={{ userSelect: "all" }}>{[card.contact.phone, card.contact.email].filter(Boolean).join(" · ")}</span>
-                </div>
-              ) : null}
-              <button className="pt-btn" onClick={() => setResume(true)}>View résumé</button>
+              <p className="pt-hero2-role">{snap.role || "Role not stated"}</p>
+              <Signals s={snap} size="lg" />
+              <FactChips s={snap} />
             </div>
+            <div className="pt-hero2-act">
+              {phone ? <a className="pt-iconbtn lg" href={`tel:${phone}`} title={`Call ${card?.contact.phone}`} aria-label="Call"><Icon name="phone" /></a> : null}
+              {phone ? <a className="pt-iconbtn lg" href={`https://wa.me/${phone.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp"><Icon name="chat" /></a> : null}
+              {card?.contact.email ? <a className="pt-iconbtn lg" href={`mailto:${card.contact.email}`} title={card.contact.email} aria-label="Email"><Icon name="mail" /></a> : null}
+              <button className="pt-btn sm" onClick={() => setResume(true)}>View CV</button>
+            </div>
+          </div>
+        </header>
 
-            {c.status !== "withdrawn" && moves.length ? (
-              <div className="pt-side-foot">
-                {forward.map((m, i) => (
-                  <button key={m} className={`pt-btn ${i === 0 ? "primary lg" : ""}`} onClick={() => onMove(m)}>
-                    {MOVE_VERB[m]}{i === 0 ? <span className="pt-kbd hide-sm">I</span> : null}
-                  </button>
-                ))}
-                <div style={{ display: "flex", gap: 8 }}>
-                  {moves.includes("on_hold") ? <button className="pt-btn" style={{ flex: 1 }} onClick={() => onMove("on_hold")}>Hold <span className="pt-kbd hide-sm">H</span></button> : null}
-                  {moves.includes("rejected") ? <button className="pt-btn danger" style={{ flex: 1 }} onClick={() => onMove("rejected")}>Not a fit <span className="pt-kbd hide-sm">R</span></button> : null}
-                </div>
-              </div>
-            ) : c.status === "withdrawn" ? (
-              <div className="pt-side-foot"><p className="pt-small">GatiHire withdrew this candidate. They&apos;re no longer available.</p></div>
-            ) : null}
-          </aside>
-
-          {/* right: the evidence */}
+        <div className="pt-prof-body">
           <section className="pt-main">
             <div className="pt-mtabs" role="tablist">
-              {([["overview", "Overview"], ["resume", "Résumé"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"]] as [Tab, string][]).map(([id, label]) => (
+              {([["overview", "Overview"], ["resume", "CV"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"]] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => (id === "call" ? openCall() : setTab(id))}>{label}</button>
               ))}
             </div>
@@ -196,6 +158,36 @@ export default function CandidateModal({
                       ) : null}
                     </section>
                   ) : null}
+                  <section className="pt-section">
+                    <div className="pt-section-head">
+                      <h3 className="pt-h3">Match with your job</h3>
+                      <button className="pt-link" style={{ fontSize: 13 }} onClick={() => setTab("resume")}>See CV details</button>
+                    </div>
+                    <div className="pt-card pt-pad pt-match">
+                      {card.resume_fit.score != null ? (
+                        <div className="pt-match-row">
+                          <span className="pt-match-k">CV match</span>
+                          <div className="pt-meter" aria-hidden><i className={snap.cv?.band} style={{ width: `${Math.max(4, Math.min(100, card.resume_fit.score))}%` }} /></div>
+                          <b>{card.resume_fit.score}%</b>
+                        </div>
+                      ) : null}
+                      <div className="pt-match-row">
+                        <span className="pt-match-k">Screening call</span>
+                        <span>{snap.call ? <span className={`pt-call ${snap.call.tone}`}><i aria-hidden />{snap.call.label}</span> : <span className="pt-small">No call. Shared on the CV and our recruiter&apos;s review.</span>}</span>
+                      </div>
+                      {(card.resume_fit.must_haves || []).length ? (
+                        <ul className="pt-musts">
+                          {(card.resume_fit.must_haves || []).map((m, i) => <li key={i} className={m.status}><span aria-hidden>{m.status === "met" ? "✓" : m.status === "partial" ? "½" : m.status === "not_met" ? "✕" : "?"}</span>{m.label}</li>)}
+                        </ul>
+                      ) : null}
+                      {(card.resume_fit.pros || []).length || (card.resume_fit.gaps || []).length ? (
+                        <div className="pt-brief-cols" style={{ marginTop: 4 }}>
+                          {(card.resume_fit.pros || []).length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>On the CV</p><ul className="pt-brief-l ok">{(card.resume_fit.pros || []).slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                          {(card.resume_fit.gaps || []).length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Missing or unclear</p><ul className="pt-brief-l check">{(card.resume_fit.gaps || []).slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  </section>
                   {card.hr_note ? (
                     <section className="pt-section">
                       <h3 className="pt-h3">Why we picked {head.name.split(" ")[0]}</h3>
@@ -219,29 +211,6 @@ export default function CandidateModal({
                     <div className="pt-banner gh">No screening call for this candidate. We shared them on their CV and our recruiter&apos;s review.</div>
                   )}
 
-                  <section className="pt-section">
-                    <div className="pt-section-head">
-                      <h3 className="pt-h3">CV against your job</h3>
-                      {card.resume_fit.score != null ? <span className="pt-small">Match score {card.resume_fit.score}/100</span> : null}
-                    </div>
-                    {card.resume_fit.pros.length || card.resume_fit.gaps.length ? (
-                      <div className="pt-two">
-                        {card.resume_fit.pros.length ? <div className="pt-card pt-pad"><p className="pt-label" style={{ marginBottom: 6 }}>Has</p><ul className="pt-bul">{card.resume_fit.pros.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
-                        {card.resume_fit.gaps.length ? <div className="pt-card pt-pad"><p className="pt-label" style={{ marginBottom: 6 }}>Missing or unclear</p><ul className="pt-bul">{card.resume_fit.gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
-                      </div>
-                    ) : <p className="pt-sub">{card.resume_fit.summary || "No CV analysis yet."}</p>}
-                  </section>
-
-                  {facts.length ? (
-                    <section className="pt-section">
-                      <h3 className="pt-h3">What they told us</h3>
-                      <div className="pt-card">
-                        <table className="pt-table2"><tbody>
-                          {facts.map((f) => <tr key={f.label}><td style={{ width: "40%", color: "var(--mute)" }}>{f.label}</td><td style={{ fontWeight: 500 }}>{f.value}</td><td className="pt-small" style={{ textAlign: "right" }}>{f.source ? `via ${SOURCE[f.source] || f.source}` : ""}</td></tr>)}
-                        </tbody></table>
-                      </div>
-                    </section>
-                  ) : null}
                 </>
               ) : tab === "resume" ? (
                 <section className="pt-section">
@@ -250,12 +219,12 @@ export default function CandidateModal({
                     <button className="pt-btn primary" onClick={() => setResume(true)}>Open résumé</button>
                   </div>
                   {card.resume_fit.summary ? <p style={{ color: "var(--ink2)" }}>{card.resume_fit.summary}</p> : null}
-                  {card.resume_fit.must_haves.length ? (
+                  {(card.resume_fit.must_haves || []).length ? (
                     <div className="pt-card">
                       <table className="pt-table2">
                         <thead><tr><th>Your requirement</th><th>On the CV?</th><th>Where</th></tr></thead>
                         <tbody>
-                          {card.resume_fit.must_haves.map((m, i) => (
+                          {(card.resume_fit.must_haves || []).map((m, i) => (
                             <tr key={i}>
                               <td style={{ fontWeight: 500 }}>{m.label}</td>
                               <td><span className={`pt-status ${m.status === "met" ? "ok" : m.status === "not_met" ? "bad" : m.status === "partial" ? "you" : "plain"}`}>{m.status === "met" ? "Yes" : m.status === "partial" ? "Partly" : m.status === "not_met" ? "No" : "Unclear"}</span></td>
@@ -335,7 +304,49 @@ export default function CandidateModal({
               )}
             </div>
           </section>
+
+          <aside className="pt-rail" aria-label="Key facts">
+            {factRows.length || head.experience_years != null ? (
+              <section>
+                <h3 className="pt-rail-h">Key facts</h3>
+                <dl className="pt-rail-dl">
+                  {head.experience_years != null && head.experience_years > 0 ? <><dt>Experience</dt><dd>{head.experience_years} years</dd></> : null}
+                  {head.location ? <><dt>Location</dt><dd>{head.location}</dd></> : null}
+                  {factRows.map((f) => <Fragment key={f.label}><dt>{f.label}</dt><dd>{f.value}{(f as any).source ? <small>{SOURCE[(f as any).source] || (f as any).source}</small> : null}</dd></Fragment>)}
+                </dl>
+              </section>
+            ) : null}
+            {card?.skills.length ? (
+              <section>
+                <h3 className="pt-rail-h">Skills</h3>
+                <div className="pt-skillchips">{card.skills.slice(0, 14).map((x) => <span key={x}>{x}</span>)}</div>
+              </section>
+            ) : null}
+            <section>
+              <h3 className="pt-rail-h">History</h3>
+              <ol className="pt-hist">
+                <li><b>Shared by GatiHire</b><span>{fmtDate(c.sharedAt)}</span></li>
+                {c.updatedAt ? <li><b>Profile updated</b><span>{ago(c.updatedAt)}</span></li> : null}
+                {c.decidedAt && c.status !== "pending" ? <li><b>{STAGE_LABEL[c.status] || c.status}{reason ? ` · ${reason}` : ""}</b><span>{c.decidedBy || "Your team"} · {ago(c.decidedAt)}</span>{c.note ? <em>“{c.note}”</em> : null}{onUndo && c.undoUntil && new Date(c.undoUntil).getTime() > Date.now() ? <button className="pt-link" style={{ fontSize: 13 }} onClick={onUndo}>Undo</button> : null}</li> : null}
+              </ol>
+            </section>
+          </aside>
         </div>
+
+        {c.status !== "withdrawn" && moves.length ? (
+          <footer className="pt-decide">
+            {forward.map((m, i) => (
+              <button key={m} className={`pt-btn ${i === 0 ? "primary" : ""}`} onClick={() => onMove(m)}>
+                {MOVE_VERB[m]}{i === 0 ? <span className="pt-kbd hide-sm">I</span> : null}
+              </button>
+            ))}
+            {moves.includes("on_hold") ? <button className="pt-btn" onClick={() => onMove("on_hold")}>Hold <span className="pt-kbd hide-sm">H</span></button> : null}
+            {moves.includes("rejected") ? <button className="pt-btn danger" onClick={() => onMove("rejected")}>Not a fit <span className="pt-kbd hide-sm">R</span></button> : null}
+            <span className="pt-small hide-sm" style={{ marginLeft: "auto" }}>J / K to move between candidates</span>
+          </footer>
+        ) : c.status === "withdrawn" ? (
+          <footer className="pt-decide"><span className="pt-small">GatiHire withdrew this candidate. They&apos;re no longer available.</span></footer>
+        ) : null}
       </div>
       {resume ? <ResumeModal id={c.id} name={head.name} onClose={() => setResume(false)} /> : null}
     </div>
