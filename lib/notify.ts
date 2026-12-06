@@ -17,7 +17,7 @@ export async function notifyHrOfMove(input: {
   slots?: { start: string }[]
   interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own" } | null
 }) {
-  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
+  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email].filter(Boolean) as string[]
   if (!to.length) return
   const names = input.candidates.map((c) => c.name).join(", ")
   const verb = input.to === "rejected" ? "marked not a fit" : input.to === "on_hold" ? "put on hold" : input.to.startsWith("interview") ? `asked for a ${STAGE_LABEL[input.to].toLowerCase()} with` : `moved to ${STAGE_LABEL[input.to].toLowerCase()}:`
@@ -51,7 +51,7 @@ export async function notifyHr(input: {
   lines: string[]
   next?: string
 }) {
-  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email, process.env.ADMIN_NOTIFY_EMAIL].filter(Boolean) as string[]
+  const to = [process.env.HR_INBOX, input.job?.recruiter_email, input.job?.account_manager_email].filter(Boolean) as string[]
   if (!to.length) return
   const html = layout({
     eyebrow: { text: "FYI", tone: "info" },

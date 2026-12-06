@@ -1,5 +1,6 @@
 "use client"
 
+import CallPlayer from "./CallPlayer"
 import { Fragment, useEffect, useRef, useState } from "react"
 import type { BoardCandidate } from "@/lib/data"
 import type { ClientCard } from "@/lib/card/client-card"
@@ -273,9 +274,24 @@ export default function CandidateModal({
                     <section className="pt-section">
                       <div className="pt-section-head"><h3 className="pt-h3">Recording</h3>{card.call.duration_sec ? <span className="pt-small">{mmss(card.call.duration_sec)}</span> : null}</div>
                       {card.call.recording_available ? (
-                        <audio key={c.id} controls preload="none" src={`/api/candidates/${c.id}/media?kind=recording&redirect=1`} style={{ width: "100%" }}>Your browser can&apos;t play this recording.</audio>
+                        <CallPlayer key={c.id} candidateId={c.id} knownDuration={card.call.duration_sec} />
                       ) : <p className="pt-sub">The recording isn&apos;t available for this call.</p>}
                     </section>
+                    {card.call.summary || card.call.fit_assessment || card.call.strengths.length || card.call.concerns.length || card.call.not_confirmed.length ? (
+                      <section className="pt-section">
+                        <h3 className="pt-h3">Call summary</h3>
+                        <div className="pt-card pt-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                          {card.call.summary ? <p style={{ color: "var(--ink)", lineHeight: 1.6 }}>{card.call.summary}</p> : null}
+                          {card.call.fit_assessment ? <p style={{ color: "var(--ink2)" }}><b style={{ color: "var(--ink)" }}>Fit: </b>{card.call.fit_assessment}</p> : null}
+                          {card.call.strengths.length || card.call.concerns.length || card.call.not_confirmed.length ? (
+                            <div className="pt-brief-cols">
+                              {card.call.strengths.length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Strengths</p><ul className="pt-brief-l ok">{card.call.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                              {card.call.concerns.length || card.call.not_confirmed.length ? <div><p className="pt-label" style={{ marginBottom: 6 }}>Check in your interview</p><ul className="pt-brief-l check">{[...card.call.concerns, ...card.call.not_confirmed].map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </section>
+                    ) : null}
                     {asked.length ? (
                       <section className="pt-section">
                         <h3 className="pt-h3">What the call checked</h3>

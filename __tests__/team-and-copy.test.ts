@@ -2,15 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { inviteMode, removeProblem } from "../lib/team"
-
-test("same company domain joins now; Gmail or another domain needs GatiHire", () => {
-  assert.equal(inviteMode("asha@osl.in", "ravi@osl.in"), "instant")
-  assert.equal(inviteMode("asha@osl.in", "ravi@OSL.in"), "instant")
-  assert.equal(inviteMode("asha@osl.in", "ravi@gmail.com"), "request")
-  assert.equal(inviteMode("asha@gmail.com", "ravi@gmail.com"), "request")
-  assert.equal(inviteMode("asha@osl.in", "ravi@other.in"), "request")
-})
+import { removeProblem } from "../lib/team"
 
 test("you can't remove yourself or the last person", () => {
   assert.ok(removeProblem({ selfId: "a", targetId: "a", activeCount: 3 }))

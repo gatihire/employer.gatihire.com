@@ -23,9 +23,7 @@ export default function TeamManager({ members, company }: { members: Member[]; c
       const r = await fetch("/api/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { setErr(j.error || "Couldn't send the invite."); return }
-      setMsg(j.mode === "instant"
-        ? `${form.name.split(" ")[0]} now has access${j.emailed === false ? ". We couldn't email them, so share the sign-in link yourself." : " and has an email with the sign-in link."}`
-        : `Request sent. GatiHire will confirm and add ${form.name.split(" ")[0]} shortly.`)
+      setMsg(`${form.name.split(" ")[0]} now has access${j.emailed === false ? ". We couldn't email them, so share employer.gatihire.com with them." : " and has an email with the sign-in link."}`)
       setForm({ name: "", email: "", designation: "" }); setOpen(false)
       router.refresh()
     } catch { setErr("You seem to be offline. Try again.") } finally { setBusy(false) }
@@ -53,10 +51,10 @@ export default function TeamManager({ members, company }: { members: Member[]; c
         <form className="pt-card pt-pad" onSubmit={invite} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="pt-two">
             <label className="pt-field"><span>Name</span><input className="pt-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></label>
-            <label className="pt-field"><span>Work email</span><input className="pt-input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@company.com" /></label>
+            <label className="pt-field"><span>Email</span><input className="pt-input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@company.com" /></label>
           </div>
           <label className="pt-field"><span>Role <small style={{ fontWeight: 400, color: "var(--mute)" }}>optional</small></span><input className="pt-input" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} placeholder="e.g. Operations Head" /></label>
-          <p className="pt-small">Colleagues on your company email get access right away. Other addresses are confirmed by GatiHire first.</p>
+          <p className="pt-small">They get access right away and an email to sign in.</p>
           {err ? <p className="pt-err" role="alert">{err}</p> : null}
           <div style={{ display: "flex", gap: 8 }}>
             <button className="pt-btn primary" disabled={busy}>{busy ? "Sending…" : "Send invite"}</button>

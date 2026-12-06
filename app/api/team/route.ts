@@ -6,13 +6,13 @@ import { logEvent, bumpVersion } from "@/lib/data"
 import { sendMail } from "@/lib/mailer"
 import { notifyHr } from "@/lib/notify"
 import { b, esc, layout, p } from "@/lib/email-kit"
-import { cleanName, inviteMode, isEmail } from "@/lib/team"
+import { cleanName, isEmail } from "@/lib/team"
 
 export const runtime = "nodejs"
 
 const BASE = (process.env.EMPLOYER_PORTAL_URL || "https://employer.gatihire.com").replace(/\/$/, "")
 
-/** Invite a colleague: same company domain → access now; otherwise a request to GatiHire. */
+/** Invite a colleague: access straight away; GatiHire HR gets a note. */
 export async function POST(req: NextRequest) {
   const v = await requireViewer(req)
   if (v instanceof NextResponse) return v
@@ -27,18 +27,6 @@ export async function POST(req: NextRequest) {
 
   const { data: existing } = await supabaseAdmin.from("client_contacts").select("id, portal_access, revoked_at").eq("client_id", v.clientId).ilike("email", email).maybeSingle()
   if (existing && existing.portal_access && !existing.revoked_at) return NextResponse.json({ error: "They already have access." }, { status: 409 })
-
-  const mode = inviteMode(v.email, email)
-  if (mode === "request") {
-    await logEvent({ clientId: v.clientId, contactId: v.contactId, actorEmail: v.email, type: "team_invite_requested", meta: { name, email, designation } })
-    await notifyHr({
-      job: null,
-      subject: `${v.clientName}: ${v.name} asked to add ${name}`,
-      lines: [`${v.name} (${v.email}) asked to give ${name} <${email}>${designation ? `, ${designation},` : ""} access to the ${v.clientName} portal.`, "It's not on their company email domain, so it needs your OK."],
-      next: "Check with the client, then add the contact in admin → Clients.",
-    }).catch(() => {})
-    return NextResponse.json({ ok: true, mode }, noStore)
-  }
 
   const now = new Date().toISOString()
   if (existing) {
@@ -60,6 +48,6 @@ export async function POST(req: NextRequest) {
   })
   let emailed = true
   try { await sendMail({ to: email, subject: `${v.name} added you to ${v.clientName} on GatiHire`, html }) } catch { emailed = false }
-  await notifyHr({ job: null, subject: `${v.clientName}: ${v.name} added ${name}`, lines: [`${v.name} gave ${name} <${email}> access to the ${v.clientName} portal (same company domain).`] }).catch(() => {})
-  return NextResponse.json({ ok: true, mode, emailed }, noStore)
+  await notifyHr({ job: null, subject: `${v.clientName}: ${v.name} added ${name}`, lines: [`${v.name} gave ${name} <${email}>${designation ? ` (${designation})` : ""} access to the ${v.clientName} portal.`] }).catch(() => {})
+  return NextResponse.json({ ok: true, emailed }, noStore)
 }

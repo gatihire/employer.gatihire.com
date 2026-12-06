@@ -6,6 +6,8 @@ import CompanySwitch from "./CompanySwitch"
 import { Icon, type IconName } from "./Icon"
 import type { NavCounts } from "@/lib/nav"
 import { gatiContact } from "@/lib/nav"
+import { cookies } from "next/headers"
+import NavToggle from "./NavToggle"
 
 export type NavKey = "home" | "roles" | "interviews" | "account"
 
@@ -34,11 +36,17 @@ export default function Shell({ active, viewer, others = [], counts, title, crum
   bare?: boolean
 }) {
   const gh = gatiContact()
+  const min = cookies().get("emp_nav")?.value === "min"
   return (
-    <div className="pt-app">
+    <div className={`pt-app${min ? " nav-min" : ""}`}>
       <aside className="pt-nav" aria-label="Main">
-        <Link href="/" className="pt-nav-logo" aria-label="GatiHire home"><Logo /></Link>
-        <div className="pt-nav-company">
+        <div className="pt-nav-top">
+          <Link href="/" className="pt-nav-logo" aria-label="GatiHire home"><Logo /></Link>
+          <span className="pt-nav-mark" aria-hidden>G</span>
+          <NavToggle initial={min} />
+        </div>
+        <div className="pt-nav-company" title={viewer.clientName}>
+          <span className="pt-nav-co" aria-hidden>{initials(viewer.clientName)}</span>
           <span className="pt-nav-k">Company</span>
           <CompanySwitch current={viewer.clientName} others={others} />
         </div>
@@ -46,7 +54,7 @@ export default function Shell({ active, viewer, others = [], counts, title, crum
           {NAV.map((n) => {
             const c = n.count ? counts[n.count] : 0
             return (
-              <Link key={n.key} href={n.href} className="pt-nav-item" aria-current={active === n.key ? "page" : undefined}>
+              <Link key={n.key} href={n.href} className="pt-nav-item" aria-current={active === n.key ? "page" : undefined} title={n.label}>
                 <Icon name={n.icon} />
                 <span>{n.label}</span>
                 {c ? <b className={`pt-badge ${n.tone || ""}`}>{c}</b> : null}
@@ -65,7 +73,7 @@ export default function Shell({ active, viewer, others = [], counts, title, crum
               </div>
             ) : null}
           </div>
-          <div className="pt-me">
+          <div className="pt-me" title={`${viewer.name} · ${viewer.email}`}>
             <span className="pt-me-av" aria-hidden>{initials(viewer.name)}</span>
             <span className="pt-me-t"><b>{viewer.name}</b><small>{viewer.email}</small></span>
             <SignOutButton compact />
