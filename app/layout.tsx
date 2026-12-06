@@ -3,6 +3,8 @@ import type { ReactNode } from "react"
 import { IBM_Plex_Sans } from "next/font/google"
 import "./portal.css"
 import OfflineBanner from "@/components/OfflineBanner"
+import NavProgress from "@/components/NavProgress"
+import { Suspense } from "react"
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex", display: "swap" })
 
@@ -19,6 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={plex.variable}>
       <body>
         <div className="pt">
+          <Suspense fallback={null}><NavProgress /></Suspense>
           <OfflineBanner />
           {children}
         </div>
