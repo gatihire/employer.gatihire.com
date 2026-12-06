@@ -164,11 +164,11 @@ export default function CandidateModal({
                       <button className="pt-link" style={{ fontSize: 13 }} onClick={() => setTab("resume")}>See CV details</button>
                     </div>
                     <div className="pt-card pt-pad pt-match">
-                      {card.resume_fit.score != null ? (
+                      {snap.cv ? (
                         <div className="pt-match-row">
                           <span className="pt-match-k">CV match</span>
-                          <div className="pt-meter" aria-hidden><i className={snap.cv?.band} style={{ width: `${Math.max(4, Math.min(100, card.resume_fit.score))}%` }} /></div>
-                          <b>{card.resume_fit.score}%</b>
+                          <div className="pt-meter" aria-hidden><i className={snap.cv?.band} style={{ width: `${Math.max(4, Math.min(100, snap.cv.score))}%` }} /></div>
+                          <b>{snap.cv.score}%</b>
                         </div>
                       ) : null}
                       <div className="pt-match-row">

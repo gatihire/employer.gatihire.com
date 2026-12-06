@@ -4,7 +4,8 @@ import type { Snapshot } from "@/lib/snapshot"
 export function Signals({ s, size = "md", showNoCall = true }: { s: Snapshot; size?: "sm" | "md" | "lg"; showNoCall?: boolean }) {
   return (
     <div className={`pt-sig ${size}`}>
-      {s.cv ? <span className={`pt-cv ${s.cv.band}`} title="How well the CV matches your job">{s.cv.score}%<small>CV</small></span> : null}
+      {s.cv ? <span className={`pt-cv ${s.cv.band}`} title="How well the CV matches your job">{s.cv.score}%<small>CV</small></span>
+        : s.cvReviewed ? <span className="pt-cv low" title="Reviewed by GatiHire against your job">CV reviewed</span> : null}
       {s.call ? <span className={`pt-call ${s.call.tone}`} title="Verdict from GatiHire's screening call"><i aria-hidden />{s.call.label}</span>
         : s.noCall && showNoCall ? <span className="pt-call none" title="Shared on CV, no screening call">No call</span> : null}
       {s.mustHaves ? <span className="pt-mh" title="Your must-haves found on the CV">{s.mustHaves}</span>

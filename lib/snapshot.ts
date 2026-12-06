@@ -9,12 +9,19 @@
 export type Band = "high" | "mid" | "low"
 export type VerdictKey = "strong_fit" | "good_fit" | "possible_fit" | "not_fit"
 
+/**
+ * Client-safe (decided 6 Dec): we only share candidates we stand behind, so
+ * the client sees positive call verdicts as labels and anything else as a
+ * neutral "Screened by call". Admin/HR keep the real verdicts.
+ */
 export const VERDICT: Record<VerdictKey, { label: string; tone: "ok" | "info" | "warn" | "muted" }> = {
   strong_fit: { label: "Strong on call", tone: "ok" },
   good_fit: { label: "Good on call", tone: "info" },
-  possible_fit: { label: "Worth a talk", tone: "warn" },
-  not_fit: { label: "Weak on call", tone: "muted" },
+  possible_fit: { label: "Screened by call", tone: "muted" },
+  not_fit: { label: "Screened by call", tone: "muted" },
 }
+/** Below this the client sees "CV reviewed", not a number. */
+export const CV_SHOW_MIN = 60
 
 export type SnapshotInput = {
   headline: { name: string; current_role: string | null; current_company: string | null; experience_years: number | null; location: string | null }
@@ -33,6 +40,8 @@ export type Snapshot = {
   name: string
   role: string | null
   cv: { score: number; band: Band } | null
+  /** CV was reviewed but scored under CV_SHOW_MIN: show "CV reviewed", no number. */
+  cvReviewed: boolean
   call: { label: string; tone: "ok" | "info" | "warn" | "muted" } | null
   noCall: boolean
   recording: boolean
@@ -113,7 +122,8 @@ export function snapshot(s: SnapshotInput): Snapshot {
   return {
     name: h.name,
     role: [h.current_role, h.current_company && `at ${h.current_company}`].filter(Boolean).join(" ") || null,
-    cv: s.resume_score != null && Number.isFinite(Number(s.resume_score)) ? { score: Math.round(Number(s.resume_score)), band: band(Number(s.resume_score)) } : null,
+    cv: s.resume_score != null && Number(s.resume_score) >= CV_SHOW_MIN ? { score: Math.round(Number(s.resume_score)), band: band(Number(s.resume_score)) } : null,
+    cvReviewed: s.resume_score != null && Number.isFinite(Number(s.resume_score)) && Number(s.resume_score) < CV_SHOW_MIN,
     call: s.call_available && v ? v : null,
     noCall: !s.call_available,
     recording: !!s.recording_available,

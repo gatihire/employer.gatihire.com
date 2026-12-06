@@ -48,3 +48,18 @@ test("bands and signals", () => {
   const cvOnly = snapshot({ headline: { name: "A", current_role: null, current_company: null, experience_years: null, location: null }, facts: [], verdict: null, call_available: false, recording_available: false, resume_score: 60, cv_counts: { pros: 4, gaps: 2 } })
   assert.equal(cvOnly.call, null); assert.equal(cvOnly.noCall, true); assert.equal(cvOnly.cvLine, "4 strengths · 2 gaps")
 })
+
+test("client never sees a negative verdict or a low score", () => {
+  const base = { headline: { name: "A", current_role: null, current_company: null, experience_years: null, location: null }, facts: [], call_available: true, recording_available: false }
+  for (const verdict of ["possible_fit", "not_fit"]) {
+    const s = snapshot({ ...base, verdict, resume_score: 45 })
+    assert.equal(s.call?.label, "Screened by call")
+    assert.equal(s.cv, null)
+    assert.equal(s.cvReviewed, true)
+  }
+  const ok = snapshot({ ...base, verdict: "good_fit", resume_score: 72 })
+  assert.equal(ok.call?.label, "Good on call")
+  assert.equal(ok.cv?.score, 72)
+  const all = JSON.stringify([snapshot({ ...base, verdict: "not_fit", resume_score: 10 }), snapshot({ ...base, verdict: "possible_fit", resume_score: 59 })])
+  assert.ok(!/weak|worth a talk/i.test(all))
+})

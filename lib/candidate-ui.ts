@@ -25,8 +25,8 @@ export function ago(iso: string | null) {
 export const MATCH: Record<string, string> = {
   strong_fit: "Strong match",
   good_fit: "Good match",
-  possible_fit: "Worth a conversation",
-  not_fit: "Weak match",
+  possible_fit: "Screened by call",
+  not_fit: "Screened by call",
 }
 
 export type Tone = "you" | "gh" | "ok" | "bad" | "plain"
