@@ -71,6 +71,21 @@ export function validateSlots(raw: unknown, now = Date.now()): { slots: { start:
   return { slots: uniq.sort().map((start) => ({ start })) }
 }
 
+/** Interview lengths a client can choose (minutes). */
+export const DURATIONS = [15, 30, 45, 60, 90, 120] as const
+export const DEFAULT_DURATION = 45
+export function parseDuration(v: unknown): number {
+  const n = Math.round(Number(v))
+  return (DURATIONS as readonly number[]).includes(n) ? n : DEFAULT_DURATION
+}
+export const durationLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`)
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
+/** "Mon, 8 Dec, 11:00 am – 11:45 am" (IST). */
+export function fmtRange(iso: string, minutes: number = DEFAULT_DURATION) {
+  const end = new Date(Date.parse(iso) + minutes * 60_000).toISOString()
+  return `${fmtIst(iso)} – ${clock(end)}`
+}
+
 export const fmtIst = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
 

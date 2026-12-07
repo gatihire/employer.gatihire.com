@@ -9,7 +9,7 @@ import type { ClientCard } from "@/lib/card/client-card"
 import { ALLOWED_MOVES, HOLD_REASONS, MOVE_VERB, REJECT_REASONS, STAGE_LABEL, type Stage } from "@/lib/stages"
 import { ago, fmtDate, fmtWhen, initials, prettyName, statusLine } from "@/lib/candidate-ui"
 import { snapshot } from "@/lib/snapshot"
-import { FactChips, Signals } from "./Snapshot"
+import { FactChips, ScoreBar } from "./Snapshot"
 import { Icon } from "./Icon"
 import ResumeModal from "./ResumeModal"
 import InterviewPanel from "./InterviewPanel"
@@ -126,13 +126,13 @@ export default function CandidateModal({
                 <span className={`pt-status ${st.tone}`}>{st.text}</span>
               </div>
               <p className="pt-hero2-role">{snap.role || "Role not stated"}</p>
-              <Signals s={snap} size="lg" />
               <FactChips s={snap} />
             </div>
             <div className="pt-hero2-act">
               <button className="pt-btn sm" onClick={() => setResume(true)}>View CV</button>
             </div>
           </div>
+          <ScoreBar s={snap} mustHaves={(c.summary as any).must_haves ?? null} callSec={(c.summary as any).call_duration ?? null} onPick={(t) => setTab(t)} />
         </header>
 
         <div className="pt-prof-body">
@@ -345,7 +345,7 @@ export default function CandidateModal({
               <ol className="pt-hist">
                 <li><b>Shared by GatiHire</b><span>{fmtDate(c.sharedAt)}</span></li>
                 {c.updatedAt ? <li><b>Profile updated</b><span>{ago(c.updatedAt)}</span></li> : null}
-                {c.decidedAt && c.status !== "pending" ? <li><b>{STAGE_LABEL[c.status] || c.status}{reason ? ` · ${reason}` : ""}</b><span>{c.decidedBy || "Your team"} · {ago(c.decidedAt)}</span>{c.note ? <em>“{c.note}”</em> : null}{onUndo && c.undoUntil && new Date(c.undoUntil).getTime() > Date.now() ? <button className="pt-link" style={{ fontSize: 13 }} onClick={onUndo}>Undo</button> : null}</li> : null}
+                {c.decidedAt && c.status !== "pending" ? <li><b>{STAGE_LABEL[c.status] || c.status}{reason ? ` · ${reason}` : ""}</b><span>{c.decidedBy || "Your team"} · {ago(c.decidedAt)}</span>{c.note ? <em>“{c.note}”</em> : null}</li> : null}
               </ol>
             </section>
           </aside>

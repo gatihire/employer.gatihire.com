@@ -65,8 +65,8 @@ export default function InterviewCard({ iv, showDay = true }: { iv: IvCardData; 
       </div>
       <div className="pt-ivmain">
         <Link href={href} className="t" style={{ textDecoration: "none", color: "inherit" }}>{iv.candidate}</Link>
-        <span className="m">{[iv.round >= 2 ? "Second interview" : "First interview", iv.jobTitle, iv.mode ? (iv.mode === "video" && iv.meetLink ? "Google Meet" : MODE[iv.mode] || iv.mode) : null, iv.interviewer ? `with ${iv.interviewer}` : null].filter(Boolean).join(" · ")}</span>
-        <span className="sr-only">{day(iv.start)} at {time(iv.start)} IST</span>
+        <span className="m">{[`${time(iv.start)} – ${time(new Date(end).toISOString())}`, iv.round >= 2 ? "Second interview" : "First interview", iv.jobTitle, iv.mode ? (iv.mode === "video" && iv.meetLink ? "Google Meet" : MODE[iv.mode] || iv.mode) : null, iv.interviewer ? `with ${iv.interviewer}` : null].filter(Boolean).join(" · ")}</span>
+        <span className="sr-only">{day(iv.start)}, {time(iv.start)} to {time(new Date(end).toISOString())} IST</span>
         <div className="pt-ivchips">
           {live ? <span className="pt-chipx soon"><Icon name="clock" size={13} />Live now</span> : soon ? <span className="pt-chipx soon"><Icon name="clock" size={13} />{until(start - now)}</span> : null}
           {c ? <span className={`pt-chipx ${c.tone}`}>{c.tone === "ok" ? <Icon name="check" size={13} /> : null}{first} {c.text}</span> : <span className="pt-chipx">{first} hasn&apos;t replied to the invite</span>}

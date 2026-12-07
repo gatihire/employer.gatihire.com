@@ -1,6 +1,6 @@
 import "server-only"
 import { HOLD_REASON_IDS, REJECT_REASON_IDS, type Stage } from "@/lib/stages"
-import { MODES, validateSlots } from "@/lib/interview"
+import { MODES, parseDuration, validateSlots } from "@/lib/interview"
 
 const STAGES: Stage[] = ["pending", "interview_r1", "interview_r2", "offer", "rejected", "on_hold", "withdrawn"]
 
@@ -13,6 +13,8 @@ export interface InterviewRequest {
   suggest: boolean
   /** Video only: GatiHire sets up Google Meet, or the client uses their own link. */
   host: "gatihire" | "own"
+  /** Interview length in minutes (From → To). */
+  durationMin: number
 }
 
 export function parseMove(body: any): { error: string } | { to: Stage; reason: string | null; note: string | null; feedback: string | null; slots: { start: string; end?: string }[]; expected: Stage | null; interview: InterviewRequest | null } {
@@ -42,6 +44,7 @@ export function parseMove(body: any): { error: string } | { to: Stage; reason: s
       interviewer: typeof iv.interviewer === "string" ? iv.interviewer.trim().slice(0, 120) || null : null,
       suggest,
       host: mode === "video" && iv.host === "own" ? "own" : "gatihire",
+      durationMin: parseDuration(iv.durationMin),
     }
     if (interview.host === "own" && !interview.location) return { error: "Add your meeting link, or let GatiHire set up Google Meet." }
   }

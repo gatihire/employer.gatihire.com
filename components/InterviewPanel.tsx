@@ -4,7 +4,8 @@ import { Stars } from "./NotesPanel"
 import { useCallback, useEffect, useState } from "react"
 import type { BoardCandidate, InterviewDetail } from "@/lib/data"
 import type { Stage } from "@/lib/stages"
-import { OUTCOMES, fmtIst } from "@/lib/interview"
+import { DEFAULT_DURATION, OUTCOMES, fmtIst, fmtRange } from "@/lib/interview"
+import { interviewTimeline } from "@/lib/interviewTimeline"
 import SlotPicker, { defaultDrafts, draftsProblem, draftsToSlots, type SlotDraft } from "./SlotPicker"
 
 const MODE: Record<string, string> = { video: "Video call", phone: "Phone call", in_person: "In person" }
@@ -41,6 +42,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [mode, setMode] = useState<"none" | "times" | "reschedule">("none")
   const [drafts, setDrafts] = useState<SlotDraft[]>(defaultDrafts())
+  const [duration, setDuration] = useState(DEFAULT_DURATION)
   const [reason, setReason] = useState("")
   const [pick, setPick] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -81,17 +83,18 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
   if (!list) return <div className="pt-skel" style={{ height: 160 }} />
 
   const live = [...list].reverse().find((x) => x.status !== "cancelled") || null
+  const dur = live?.durationMin || DEFAULT_DURATION
   const now = Date.now()
   const past = live?.status === "confirmed" && live.chosenStart ? Date.parse(live.chosenStart) + 60 * 60_000 < now : false
   const slotErr = mode !== "none" ? draftsProblem(drafts) : null
 
   const times = (
     <div className="pt-card pt-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} />
+      <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} duration={duration} onDuration={setDuration} />
       {mode === "reschedule" ? <input className="pt-input" placeholder="Reason for the change (optional)" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /> : null}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button className="pt-btn ghost" onClick={() => setMode("none")} disabled={busy}>Cancel</button>
-        <button className="pt-btn primary" disabled={busy || !!slotErr} onClick={() => act({ action: "new_times", slots: draftsToSlots(drafts), reason }, `Sent to ${first}. You'll both get a calendar invite once they pick a time.`)}>{busy ? "Sending…" : "Send times"}</button>
+        <button className="pt-btn primary" disabled={busy || !!slotErr} onClick={() => act({ action: "new_times", slots: draftsToSlots(drafts), reason, durationMin: duration }, `Sent to ${first}. You'll both get a calendar invite once they pick a time.`)}>{busy ? "Sending…" : "Send times"}</button>
       </div>
     </div>
   )
@@ -124,7 +127,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
 
           {live.status === "confirmed" && !past ? (
             <>
-              <p style={{ fontSize: 16, fontWeight: 600 }}>{fmtIst(live.chosenStart!)} <span className="pt-small">IST</span></p>
+              <p style={{ fontSize: 16, fontWeight: 600 }}>{fmtRange(live.chosenStart!, dur)} <span className="pt-small">IST</span></p>
               <Details iv={live} />
               {live.inviteSent ? <p className="pt-small">GatiHire sent a Google Calendar invite to you, your team and the candidate.</p> : null}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -166,7 +169,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             <>
               <p>{first} is free at these times. Pick the one that suits you:</p>
               <div className="pt-chips" role="radiogroup">
-                {live.offeredSlots.map((s) => <button key={s.start} role="radio" aria-checked={pick === s.start} className="pt-chip" aria-pressed={pick === s.start} onClick={() => setPick(s.start)}>{fmtIst(s.start)}</button>)}
+                {live.offeredSlots.map((s) => <button key={s.start} role="radio" aria-checked={pick === s.start} className="pt-chip" aria-pressed={pick === s.start} onClick={() => setPick(s.start)}>{fmtRange(s.start, dur)}</button>)}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="pt-btn primary" disabled={!pick || busy} onClick={() => act({ action: "pick", start: pick }, "Confirmed. It's on your calendar invite.")}>Confirm this time</button>
@@ -176,7 +179,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
             </>
           ) : live.status === "completed" ? (
             <>
-              <div className="pt-banner ok">Interview done{live.outcome ? ` · ${(OUTCOMES.find((o) => o.id === live.outcome)?.label || live.outcome).toLowerCase()}` : ""}{live.chosenStart ? ` · ${fmtIst(live.chosenStart)}` : ""}</div>
+              <div className="pt-banner ok">Interview done{live.outcome ? ` · ${(OUTCOMES.find((o) => o.id === live.outcome)?.label || live.outcome).toLowerCase()}` : ""}{live.chosenStart ? ` · ${fmtRange(live.chosenStart, dur)}` : ""}</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {live.outcome === "advance" && c.status === "interview_r1" ? <button className="pt-btn primary" onClick={() => onMove("interview_r2")}>Move to second interview</button> : null}
                 {live.outcome === "offer" ? <button className="pt-btn primary" onClick={() => onMove("offer")}>Make an offer</button> : null}
@@ -189,7 +192,7 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
               <div className="pt-banner gh">
                 {live.status === "needs_scheduling" ? `Waiting for ${first} to share their free times. We'll email you to pick one.` : `Waiting for ${first} to pick one of your times. You'll both get a calendar invite.`}
               </div>
-              {live.proposedSlots.length ? <p className="pt-small">Your times: {live.proposedSlots.map((s) => fmtIst(s.start)).join(" · ")} (IST)</p> : null}
+              {live.proposedSlots.length ? <p className="pt-small">Your times: {live.proposedSlots.map((s) => fmtRange(s.start, dur)).join(" · ")} (IST)</p> : null}
               <Details iv={live} />
               {mode === "times" ? times : <div><button className="pt-link" style={{ fontSize: 13 }} onClick={() => { setDrafts(defaultDrafts()); setMode("times") }}>Change my times</button></div>}
             </>
@@ -197,20 +200,26 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
         </div>
       ) : null}
 
-      {/* ── history ── */}
+      {/* ── timeline ── */}
       <div className="pt-section" style={{ gap: 10 }}>
-        <h3 className="pt-h3">History</h3>
+        <h3 className="pt-h3">Interview timeline</h3>
         {list.length ? (
-          <ol className="pt-timeline">
-            {list.map((iv) => (
-              <li key={iv.id} className={iv.status === "completed" ? "done" : iv.status === "cancelled" ? "" : "now"}>
-                <div>
-                  <div className="pt-strong">{roundName(iv.round)} · {iv.status === "confirmed" && iv.chosenStart ? fmtIst(iv.chosenStart) : iv.status === "cancelled" ? "cancelled" : iv.status === "completed" ? `done${iv.outcome ? ` · ${OUTCOMES.find((o) => o.id === iv.outcome)?.label.toLowerCase()}` : ""}` : "being arranged"}</div>
-                  <div className="pt-small">Requested {new Date(iv.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}{iv.createdBy ? ` by ${iv.createdBy}` : ""}{iv.outcomeNote ? ` · “${iv.outcomeNote}”` : ""}</div>
-                </div>
-              </li>
-            ))}
-          </ol>
+          [...list].reverse().map((iv) => (
+            <div key={iv.id} className="pt-card pt-pad pt-ivtl">
+              <div className="pt-ivtl-h"><b>{roundName(iv.round)}</b>{iv.status === "cancelled" ? <span className="pt-status muted">Cancelled</span> : null}</div>
+              <ol>
+                {interviewTimeline(iv).map((st) => (
+                  <li key={st.key} className={st.state}>
+                    <span className="dot" aria-hidden>{st.state === "done" ? "✓" : st.state === "off" ? "✕" : ""}</span>
+                    <div>
+                      <div className="t">{st.label}</div>
+                      {st.detail || st.at ? <div className="pt-small">{[st.detail, st.at ? fmtIst(st.at) : null].filter(Boolean).join(" · ")}</div> : null}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))
         ) : (
           <p className="pt-sub">No interviews yet. Choose <b>Interview</b> and suggest a few times. {first} picks one and everyone gets the invite.</p>
         )}

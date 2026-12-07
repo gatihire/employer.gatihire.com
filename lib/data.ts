@@ -354,7 +354,7 @@ export type MoveInput = {
   /** How the interview went (moving on after an interview that took place). */
   feedback?: string | null
   slots?: { start: string; end?: string }[]
-  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own" } | null
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own"; durationMin?: number } | null
 }
 
 export type MoveResult =
@@ -428,6 +428,7 @@ export async function moveCandidate(
         location_or_link: iv?.location ?? null,
         host: iv?.host === "own" ? "own" : "gatihire",
         interviewer_name: iv?.interviewer ?? null,
+        duration_min: iv?.durationMin || 45,
         proposed_slots: input.slots || [],
         note: input.note || null,
         status: input.slots?.length ? "proposed" : "needs_scheduling",
@@ -657,9 +658,17 @@ export interface InterviewDetail {
   meetLink: string | null
   inviteSent: boolean
   host: string | null
+  durationMin: number
+  /** Timeline (7 Dec). */
+  candidateNotifiedAt: string | null
+  candidateResponse: string | null
+  candidateRespondedAt: string | null
+  confirmedBy: string | null
+  outcomeAt: string | null
+  updatedAt: string | null
 }
 
-const IV_COLS = "id, round, mode, status, proposed_slots, offered_slots, chosen_slot, location_or_link, interviewer_name, note, outcome, outcome_note, reschedule_by, reschedule_reason, created_at, confirmed_at, created_by, duration_min, meet_link, invite_status, host, calendar_event_id"
+const IV_COLS = "id, round, mode, status, proposed_slots, offered_slots, chosen_slot, location_or_link, interviewer_name, note, outcome, outcome_note, reschedule_by, reschedule_reason, created_at, confirmed_at, created_by, duration_min, meet_link, invite_status, host, calendar_event_id, candidate_notified_at, candidate_response, candidate_responded_at, confirmed_by, outcome_at, updated_at"
 
 function toDetail(r: any): InterviewDetail {
   return {
@@ -674,6 +683,7 @@ function toDetail(r: any): InterviewDetail {
     interviewer: r.interviewer_name || null,
     note: r.note || null,
     outcome: r.outcome || null,
+    durationMin: Number(r.duration_min || 45),
     outcomeNote: r.outcome_note || null,
     rescheduleBy: r.reschedule_by || null,
     rescheduleReason: r.reschedule_reason || null,
@@ -683,6 +693,12 @@ function toDetail(r: any): InterviewDetail {
     meetLink: r.meet_link || null,
     inviteSent: r.invite_status === "sent",
     host: r.host || null,
+    candidateNotifiedAt: r.candidate_notified_at || null,
+    candidateResponse: r.candidate_response || null,
+    candidateRespondedAt: r.candidate_responded_at || null,
+    confirmedBy: r.confirmed_by || null,
+    outcomeAt: r.outcome_at || null,
+    updatedAt: r.updated_at || null,
   }
 }
 

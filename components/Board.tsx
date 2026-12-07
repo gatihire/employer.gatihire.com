@@ -153,10 +153,9 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<{ text: string; undoId?: string; until?: number } | null>(null)
+  const [toast, setToast] = useState<{ text: string } | null>(null)
   /** After an interview request: say plainly what happens next (not just a toast). */
   const [sent, setSent] = useState<{ names: string[]; times: string[]; gatiMeet: boolean } | null>(null)
-  const [now, setNow] = useState(Date.now())
   const [q, setQ] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
   const [sort, setSort] = useState<Sort>("best")
@@ -199,13 +198,8 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
   }, [data.jobId])
 
   useEffect(() => {
-    if (!toast?.until) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [toast?.until])
-  useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), toast.until ? 60_000 : 5000)
+    const t = setTimeout(() => setToast(null), 5000)
     return () => clearTimeout(t)
   }, [toast])
 
@@ -277,7 +271,7 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
       if (single) {
         const name = prettyName(before.get(ids[0])!.summary.headline.name).split(" ")[0]
         const extra = to === "interview_r1" || to === "interview_r2" ? " Your times were sent to the candidate." : " GatiHire has been told."
-        setToast({ text: `${label}: ${name}.${extra}`, undoId: ids[0], until: Date.parse(j.undoUntil || "") || Date.now() + 600_000 })
+        setToast({ text: `${label}: ${name}.${extra}` })
         setLive(`${name}: ${label}`)
       } else {
         setToast({ text: `${label}: ${j.moved} candidate${j.moved === 1 ? "" : "s"}${j.failed ? ` · ${j.failed} couldn't be changed` : ""}.` })
@@ -306,14 +300,6 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
       : `This cancels ${booked.length} booked interviews. GatiHire will tell the candidates.`
   }
 
-  const undo = async (id: string) => {
-    setToast(null)
-    const res = await fetch(`/api/candidates/${id}/undo`, { method: "POST" })
-    const j = await res.json().catch(() => ({}))
-    setToast({ text: res.ok ? "Undone." : j.error || "Couldn't undo." })
-    await refresh()
-  }
-
   const onDrop = (colId: string) => {
     setDropCol(null)
     if (!dragId) return
@@ -339,7 +325,6 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
   const bulkMoves = (["interview_r1", "on_hold", "rejected"] as Stage[]).filter((to) => selectedList.some((c) => canMove(c.status, to)))
   const pendingCount = data.candidates.filter((c) => c.status === "pending").length
   const newCount = data.candidates.filter((c) => isNew(c, data.lastSeenAt)).length
-  const undoLeft = toast?.until ? Math.max(0, Math.round((toast.until - now) / 1000)) : 0
   const hover = (id: string) => () => void cards.prefetch(id)
 
   return (
@@ -453,7 +438,6 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
           onMove={(to) => askMove([open.id], to)}
           onPrev={openIdx > 0 ? () => openCandidate(visible[openIdx - 1].id, false) : null}
           onNext={openIdx >= 0 && openIdx < visible.length - 1 ? () => openCandidate(visible[openIdx + 1].id, false) : null}
-          onUndo={() => undo(open.id)}
           onChanged={() => void refresh()}
         />
       ) : null}
@@ -483,7 +467,6 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
       {toast ? (
         <div className="pt-toast" role="status">
           <span>{toast.text}</span>
-          {toast.undoId && undoLeft > 0 ? <button onClick={() => undo(toast.undoId!)}>Undo · {Math.floor(undoLeft / 60)}:{String(undoLeft % 60).padStart(2, "0")}</button> : null}
         </div>
       ) : null}
     </>

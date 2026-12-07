@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { HOLD_REASONS, REJECT_REASONS, type Stage } from "@/lib/stages"
-import { MODES } from "@/lib/interview"
+import { DEFAULT_DURATION, DURATIONS, MODES, durationLabel } from "@/lib/interview"
 import SlotPicker, { defaultDrafts, draftsProblem, draftsToSlots, type SlotDraft } from "./SlotPicker"
 
 export type MoveSubmit = {
@@ -11,7 +11,7 @@ export type MoveSubmit = {
   /** How the interview went (shown when the candidate already had one). */
   feedback?: string
   slots: { start: string }[]
-  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host: "gatihire" | "own" }
+  interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host: "gatihire" | "own"; durationMin: number }
 }
 
 export default function MoveDialog({
@@ -36,6 +36,7 @@ export default function MoveDialog({
   const [mode, setMode] = useState<string>("video")
   const [suggest, setSuggest] = useState(!single)
   const [drafts, setDrafts] = useState<SlotDraft[]>(defaultDrafts())
+  const [duration, setDuration] = useState(DEFAULT_DURATION)
   const [location, setLocation] = useState("")
   const [interviewer, setInterviewer] = useState("")
   const [host, setHost] = useState<"gatihire" | "own">("gatihire")
@@ -71,7 +72,7 @@ export default function MoveDialog({
             note: note.trim(),
             feedback: afterInterview ? feedback.trim() : undefined,
             slots: isInterview && !suggest ? draftsToSlots(drafts) : [],
-            interview: isInterview ? { mode, location: mode === "video" && host === "gatihire" ? null : location.trim() || null, interviewer: interviewer.trim() || null, suggest, host: mode === "video" ? host : "gatihire" } : undefined,
+            interview: isInterview ? { mode, location: mode === "video" && host === "gatihire" ? null : location.trim() || null, interviewer: interviewer.trim() || null, suggest, host: mode === "video" ? host : "gatihire", durationMin: duration } : undefined,
           })
         }}
       >
@@ -110,7 +111,12 @@ export default function MoveDialog({
                     <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} /> Ask the candidate for their times instead
                   </label>
                 </div>
-                {!suggest ? <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} /> : <div className="pt-banner gh">We&apos;ll ask the candidate when they&apos;re free and send you their times to pick from.</div>}
+                {!suggest ? <SlotPicker value={drafts} onChange={setDrafts} disabled={busy} duration={duration} onDuration={setDuration} /> : (
+                  <>
+                    <div className="pt-banner gh">We&apos;ll ask the candidate when they&apos;re free and send you their times to pick from.</div>
+                    <label className="pt-field"><span>Interview length</span><select className="pt-select" style={{ height: 40, maxWidth: 200 }} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>{DURATIONS.map((d) => <option key={d} value={d}>{durationLabel(d)}</option>)}</select></label>
+                  </>
+                )}
               </>
             ) : <div className="pt-banner gh">For several candidates at once, we ask each candidate for their times; you pick one per candidate.</div>}
             {mode === "video" ? (
@@ -152,7 +158,7 @@ export default function MoveDialog({
 
         {error ? <p className="pt-err" role="alert">{error}</p> : null}
         <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
-          <span className="pt-small">You can undo this for 10 minutes.</span>
+          <span />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="pt-btn ghost" onClick={onCancel}>Cancel</button>
             <button type="submit" className={`pt-btn ${to === "rejected" ? "danger" : "primary"}`} disabled={!canSubmit}>

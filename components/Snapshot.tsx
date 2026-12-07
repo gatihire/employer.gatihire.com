@@ -24,3 +24,39 @@ export function FactChips({ s, max = 4 }: { s: Snapshot; max?: number }) {
     </div>
   )
 }
+
+/**
+ * The profile's score strip (7 Dec): CV match, screening call and must-haves as
+ * big, plain figures at the top of the profile. Same client-safe rules as the
+ * chips: CV % only from 60, call shown as a positive label or "Screened".
+ */
+export function ScoreBar({ s, mustHaves, callSec, onPick }: {
+  s: Snapshot
+  mustHaves?: { met: number; partial: number; total: number } | null
+  callSec?: number | null
+  onPick?: (tab: "resume" | "call" | "overview") => void
+}) {
+  const tile = (key: string, tab: "resume" | "call" | "overview", label: string, big: React.ReactNode, sub: React.ReactNode, tone: string, meter?: number) => (
+    <button key={key} type="button" className={`pt-score-t ${tone}`} onClick={() => onPick?.(tab)}>
+      <span className="pt-score-k">{label}</span>
+      <span className="pt-score-v">{big}</span>
+      {meter != null ? <span className="pt-meter" aria-hidden><i className={tone} style={{ width: `${Math.max(4, Math.min(100, meter))}%` }} /></span> : null}
+      <span className="pt-score-s">{sub}</span>
+    </button>
+  )
+  const mins = callSec && callSec > 0 ? Math.max(1, Math.round(callSec / 60)) : null
+  const callWord = s.call ? s.call.label.replace(/ (on|by) call$/i, "") : null
+  return (
+    <div className="pt-scorebar" aria-label="Scores">
+      {s.cv
+        ? tile("cv", "resume", "CV match", `${s.cv.score}%`, s.cv.band === "high" ? "Strong match with your job" : "Good match with your job", s.cv.band, s.cv.score)
+        : tile("cv", "resume", "CV match", "Reviewed", s.cvReviewed ? "Checked against your job by GatiHire" : "No CV score yet", "muted")}
+      {s.call
+        ? tile("call", "call", "Screening call", callWord, [mins ? `${mins} min call` : null, s.recording ? "recording available" : null].filter(Boolean).join(" · ") || "Screened by GatiHire", s.call.tone === "ok" ? "high" : s.call.tone === "info" ? "info" : "muted")
+        : tile("call", "call", "Screening call", "Not called", "Shared on the CV and recruiter review", "muted")}
+      {mustHaves && mustHaves.total
+        ? tile("mh", "overview", "Must-haves", <>{mustHaves.met}<small>/{mustHaves.total}</small></>, mustHaves.partial ? `met · ${mustHaves.partial} partly` : "met on the CV", mustHaves.met === mustHaves.total ? "high" : "mid")
+        : null}
+    </div>
+  )
+}

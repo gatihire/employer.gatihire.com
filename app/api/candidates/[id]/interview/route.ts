@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { requireViewer, noStore } from "@/lib/http"
 import { bumpVersion, candidateInterviews, currentInterview, getOwned, logEvent } from "@/lib/data"
-import { OUTCOMES, fmtIst, validateSlots } from "@/lib/interview"
+import { OUTCOMES, fmtIst, parseDuration, validateSlots } from "@/lib/interview"
 import { decisionRL } from "@/lib/rateLimit"
 import { notifyHr } from "@/lib/notify"
 
@@ -78,6 +78,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       .update({
         status: "proposed",
         proposed_slots: v.slots,
+        ...(body?.durationMin != null ? { duration_min: parseDuration(body.durationMin) } : {}),
         chosen_slot: null,
         confirmed_at: null,
         candidate_confirmed_at: null,
