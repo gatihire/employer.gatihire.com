@@ -1,3 +1,4 @@
+import { tidyPlace, yearsLabel } from "./tidy"
 /**
  * The candidate snapshot: the same data points, cleaned the same way, for the
  * list row, the board card and the profile header (decided 6 Dec: two clear
@@ -108,9 +109,9 @@ export function snapshot(s: SnapshotInput): Snapshot {
   const exp = h.experience_years
   const nt = notice(fact(s, "Notice period"))
   const pay = ctc(fact(s, "Expected CTC"))
-  const c = city(h.location)
+  const c = city(tidyPlace(h.location))
   const facts: Snapshot["facts"] = []
-  if (exp != null && exp > 0) facts.push({ key: "exp", label: "Experience", value: `${+exp.toFixed(1)} yrs` })
+  if (exp != null && exp > 0) facts.push({ key: "exp", label: "Experience", value: yearsLabel(exp)! })
   if (nt) facts.push({ key: "notice", label: "Notice", value: nt.value, good: nt.days <= 15 })
   if (pay) facts.push({ key: "ctc", label: "Expects", value: pay })
   if (c) facts.push({ key: "city", label: "Location", value: c })

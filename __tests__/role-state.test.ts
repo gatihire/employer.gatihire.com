@@ -35,3 +35,16 @@ test("calendar feed token round-trips and rejects tampering", async () => {
   assert.match(ics, /DTSTART:20261208T053000Z/)
   assert.match(ics, /SUMMARY:Interview: A\\, B/)
 })
+
+test("display tidy-up for titles, places and years", async () => {
+  const { tidyTitle, tidyPlace, yearsLabel } = await import("../lib/tidy")
+  assert.equal(tidyTitle("Logistics Sales & Marketing Manager ( City Incharge )"), "Logistics Sales & Marketing Manager (City Incharge)")
+  assert.equal(tidyPlace("kolkata"), "Kolkata")
+  assert.equal(tidyPlace("NEW DELHI"), "New Delhi")
+  assert.equal(tidyPlace("Sector 25, Gurugram"), "Sector 25, Gurugram")
+  assert.equal(yearsLabel(13.6), "13+ yrs")
+  assert.equal(yearsLabel(4), "4 yrs")
+  assert.equal(yearsLabel(1), "1 yr")
+  assert.equal(yearsLabel(0.5), "Under 1 yr")
+  assert.equal(yearsLabel(0), null)
+})

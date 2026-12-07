@@ -4,6 +4,7 @@
  * (older shares) when the job's client_id matches and the share isn't tagged
  * to another client. Someone else's role or candidate is simply "not found".
  */
+import { tidyPlace, tidyTitle } from "@/lib/tidy"
 import "server-only"
 import { flagInvites, pingEvent } from "@/lib/adminSync"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
@@ -133,8 +134,8 @@ async function loadRoles(clientId: string, contactId: string): Promise<RoleSumma
   if (error) throw new Error(error.message)
   const roles: RoleSummary[] = (data || []).map((r: any) => ({
     jobId: r.job_id,
-    title: r.title || "Role",
-    location: r.location,
+    title: tidyTitle(r.title) || "Role",
+    location: tidyPlace(r.location),
     counts: { pending: r.pending, on_hold: r.on_hold, interview_r1: r.interview_r1, interview_r2: r.interview_r2, offer: r.offer, rejected: r.rejected, withdrawn: r.withdrawn },
     total: r.total,
     lastSharedAt: r.last_shared_at,
@@ -284,7 +285,7 @@ async function loadBoard(clientId: string, jobId: string): Promise<Omit<BoardDat
           (verdictRank[a.summary.verdict || ""] ?? 4) - (verdictRank[b.summary.verdict || ""] ?? 4) ||
           (b.summary.resume_score ?? 0) - (a.summary.resume_score ?? 0)
       )
-    return { jobId, title: String(job?.title || "Role").trim(), location: job?.city || job?.location || null, candidates }
+    return { jobId, title: tidyTitle(job?.title) || "Role", location: tidyPlace(job?.city || job?.location), candidates }
   }
 }
 

@@ -4,7 +4,8 @@ import { useState } from "react"
 import { Icon, type IconName } from "./Icon"
 
 /** A contact value shown in full, with Copy and an optional action link. */
-export default function CopyField({ label, value, icon, actions = [], onCopy }: {
+export default function CopyField({ label, value, icon, actions = [], onCopy, oneLine }: {
+  oneLine?: boolean
   label: string
   value: string
   icon: IconName
@@ -19,7 +20,7 @@ export default function CopyField({ label, value, icon, actions = [], onCopy }: 
     setDone(true); onCopy?.(); setTimeout(() => setDone(false), 1500)
   }
   return (
-    <div className="pt-copyf">
+    <div className={`pt-copyf${oneLine ? " one" : ""}`}>
       <span className="pt-copyf-ic" aria-hidden><Icon name={icon} size={16} /></span>
       <div className="pt-copyf-v">
         <small>{label}</small>

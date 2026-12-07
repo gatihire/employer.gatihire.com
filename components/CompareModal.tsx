@@ -1,5 +1,6 @@
 "use client"
 
+import { tidyPlace, yearsLabel } from "@/lib/tidy"
 import { useEffect } from "react"
 import type { BoardCandidate } from "@/lib/data"
 import type { ClientCard } from "@/lib/card/client-card"
@@ -27,11 +28,11 @@ export default function CompareModal({ list, cards, load, onClose, onOpen, onMov
   }, [onClose])
 
   const rows: { label: string; value: (c: BoardCandidate) => string | null }[] = [
-    { label: "Experience", value: (c) => (c.summary.headline.experience_years ? `${c.summary.headline.experience_years} years` : null) },
+    { label: "Experience", value: (c) => yearsLabel(c.summary.headline.experience_years) },
     { label: "Notice", value: (c) => notice(fact(c, "Notice period"))?.value || null },
     { label: "Expected CTC", value: (c) => ctc(fact(c, "Expected CTC")) },
     { label: "Current CTC", value: (c) => ctc(fact(c, "Current CTC")) },
-    { label: "Location", value: (c) => c.summary.headline.location },
+    { label: "Location", value: (c) => tidyPlace(c.summary.headline.location) },
     { label: "Relocate", value: (c) => fact(c, "Willing to relocate") },
   ]
 

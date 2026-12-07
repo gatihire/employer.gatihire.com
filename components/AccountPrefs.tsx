@@ -39,7 +39,7 @@ export function CalendarFeed({ url }: { url: string }) {
   return (
     <div className="pt-card pt-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <p className="pt-small" style={{ color: "var(--ink2)" }}>Every confirmed interview appears in your calendar automatically. In Google Calendar choose <b>Other calendars → From URL</b>; in Outlook, <b>Add calendar → Subscribe from web</b>.</p>
-      <CopyField value={url} label="Calendar link" icon="calendar" actions={[{ href: url.replace(/^https:/, "webcal:"), label: "Open in calendar app", icon: "calendar" }]} />
+      <CopyField oneLine value={url} label="Calendar link" icon="calendar" actions={[{ href: url.replace(/^https:/, "webcal:"), label: "Open in calendar app", icon: "calendar" }]} />
       <p className="pt-small">Keep this link private. Signing out on all devices turns it off.</p>
     </div>
   )

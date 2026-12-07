@@ -2,6 +2,7 @@
  * How a candidate is described to the client, everywhere (list, board, modal).
  * Pure; plain words, one status line per candidate.
  */
+import { tidyPlace, yearsLabel } from "./tidy"
 import type { BoardCandidate } from "@/lib/data"
 import { HOLD_REASONS, REJECT_REASONS, STAGE_LABEL } from "@/lib/stages"
 import { factValue } from "@/lib/summary"
@@ -87,14 +88,14 @@ export function whyLine(c: BoardCandidate): string | null {
 export function keyFacts(c: BoardCandidate): { label: string; value: string }[] {
   const s = c.summary
   const out: { label: string; value: string }[] = []
-  if (s.headline.experience_years != null) out.push({ label: "Experience", value: `${s.headline.experience_years} yrs` })
+  if (yearsLabel(s.headline.experience_years)) out.push({ label: "Experience", value: yearsLabel(s.headline.experience_years)! })
   const notice = factValue(s, "Notice period")
   if (notice) out.push({ label: "Notice", value: notice })
   const exp = factValue(s, "Expected CTC")
   if (exp) out.push({ label: "Expects", value: exp })
   const cur = factValue(s, "Current CTC")
   if (cur) out.push({ label: "Current", value: cur })
-  if (s.headline.location) out.push({ label: "Location", value: s.headline.location })
+  if (s.headline.location) out.push({ label: "Location", value: tidyPlace(s.headline.location)! })
   return out
 }
 

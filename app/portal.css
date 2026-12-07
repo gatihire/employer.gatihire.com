@@ -741,3 +741,18 @@ a.pt-stat:hover { border-color: var(--line2); box-shadow: 0 2px 8px rgba(17,24,3
 .pt-switch[aria-checked="true"] { background: var(--navy, #1E3A8A); }
 .pt-switch[aria-checked="true"] span { transform: translateX(16px); }
 .pt-switch:focus-visible { outline: 2px solid var(--blue, #2563EB); outline-offset: 2px; }
+.pt-copyf.one .pt-copyf-v span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+/* mobile polish (7 Dec) */
+.pt-rtable .show-md { display: none; }
+@media (max-width: 760px) {
+  .pt-rtable .show-md { display: block; margin-top: 4px; }
+}
+@media (max-width: 640px) {
+  .pt-brief-t { font-size: 14.5px; line-height: 1.55; }
+  .pt-h1 { font-size: 22px; line-height: 1.25; }
+  .pt-tabs, [role="tablist"] { scrollbar-width: none; }
+  .pt-tabs::-webkit-scrollbar, [role="tablist"]::-webkit-scrollbar { display: none; }
+  .pt-rolestate-pop { width: min(340px, calc(100vw - 32px)); }
+  .pt-input, .pt-textarea, select { font-size: 16px; } /* stops iOS zooming into fields */
+}

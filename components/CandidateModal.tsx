@@ -138,7 +138,7 @@ export default function CandidateModal({
         <div className="pt-prof-body">
           <section className="pt-main">
             <div className="pt-mtabs" role="tablist">
-              {([["overview", "Overview"], ["resume", "CV"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"], ["notes", "Team notes"]] as [Tab, string][]).map(([id, label]) => (
+              {([["overview", "Overview"], ["resume", "CV"], ["call", "Call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"], ["notes", "Notes"]] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => (id === "call" ? openCall() : setTab(id))}>{label}</button>
               ))}
             </div>

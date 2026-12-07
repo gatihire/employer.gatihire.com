@@ -63,6 +63,7 @@ export default async function RolesPage() {
                     <Link className="title" href={`/roles/${r.jobId}`}>{r.title}</Link>
                     {r.newSinceVisit > 0 && r.lastSeenAt ? <span className="pt-new" style={{ marginLeft: 8 }}>{r.newSinceVisit} new</span> : null}
                     <div className="pt-small">{[r.location, states.get(r.jobId) && states.get(r.jobId)!.state !== "active" ? stateLabel(states.get(r.jobId)!) : null].filter(Boolean).join(" · ")}</div>
+                    <div className="pt-small show-md">{[c.interview_r1 + c.interview_r2 ? `${c.interview_r1 + c.interview_r2} interviewing` : null, c.offer ? `${c.offer} offered` : null, `${r.total} shared`].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td className={`n${c.pending ? " hot" : ""}`}>{c.pending || "–"}</td>
                   <td className="n hide-md">{c.interview_r1 + c.interview_r2 || "–"}</td>
