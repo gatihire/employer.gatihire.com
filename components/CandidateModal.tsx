@@ -1,5 +1,6 @@
 "use client"
 
+import NotesPanel from "./NotesPanel"
 import CopyField from "./CopyField"
 import CallPlayer from "./CallPlayer"
 import { Fragment, useEffect, useRef, useState } from "react"
@@ -17,7 +18,7 @@ const EVIDENCE: Record<string, string> = {
   verified: "Confirmed", partial: "Partly", contradicted: "Didn't match", not_answered: "No clear answer", declined: "Declined to say", not_asked: "Not covered",
 }
 const SOURCE: Record<string, string> = { application: "application", whatsapp: "WhatsApp", call: "call", resume: "CV" }
-type Tab = "overview" | "resume" | "call" | "interviews"
+type Tab = "overview" | "resume" | "call" | "interviews" | "notes"
 
 const mmss = (sec: number | null) => (sec ? `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s` : null)
 const digits = (s: string) => s.replace(/[^\d+]/g, "")
@@ -137,7 +138,7 @@ export default function CandidateModal({
         <div className="pt-prof-body">
           <section className="pt-main">
             <div className="pt-mtabs" role="tablist">
-              {([["overview", "Overview"], ["resume", "CV"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"]] as [Tab, string][]).map(([id, label]) => (
+              {([["overview", "Overview"], ["resume", "CV"], ["call", "Screening call"], ["interviews", c.status === "offer" ? "Interviews & offer" : "Interviews"], ["notes", "Team notes"]] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => (id === "call" ? openCall() : setTab(id))}>{label}</button>
               ))}
             </div>
@@ -299,6 +300,8 @@ export default function CandidateModal({
                     </section>
                   </>
                 ) : <div className="pt-banner gh">This candidate wasn&apos;t screened by a call.</div>
+              ) : tab === "notes" ? (
+                <NotesPanel id={c.id} name={head.name} />
               ) : (
                 <InterviewPanel c={c} name={head.name} onMove={onMove} onChanged={onChanged || (() => {})} />
               )}

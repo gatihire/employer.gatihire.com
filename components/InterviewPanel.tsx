@@ -1,5 +1,6 @@
 "use client"
 
+import { Stars } from "./NotesPanel"
 import { useCallback, useEffect, useState } from "react"
 import type { BoardCandidate, InterviewDetail } from "@/lib/data"
 import type { Stage } from "@/lib/stages"
@@ -44,6 +45,8 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
   const [pick, setPick] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [score, setScore] = useState(0)
+  const [scoreNote, setScoreNote] = useState("")
   const [offer, setOffer] = useState<{ response: "accepted" | "declined" | null; joining: string; note: string }>({ response: null, joining: "", note: "" })
   const first = name.split(" ")[0]
 
@@ -60,6 +63,11 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
   const act = async (body: Record<string, unknown>, success: string) => {
     setBusy(true); setMsg(null)
     try {
+      // Interview scorecard (optional) goes with the feedback.
+      if (body.action === "feedback" && (score || scoreNote.trim()) && live) {
+        await fetch(`/api/candidates/${c.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "scorecard", rating: score || null, body: scoreNote, interviewId: live.id }) }).catch(() => {})
+        setScore(0); setScoreNote("")
+      }
       const r = await fetch(`/api/candidates/${c.id}/interview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { setMsg({ ok: false, text: j.error || "Couldn't save. Try again." }); return null }
@@ -129,6 +137,11 @@ export default function InterviewPanel({ c, name, onMove, onChanged }: {
           ) : live.status === "confirmed" && past ? (
             <>
               <p>How did the interview on {fmtIst(live.chosenStart!)} go?</p>
+              <div className="pt-score">
+                <span className="pt-small">Your rating <span style={{ color: "var(--mute)" }}>(optional)</span></span>
+                <Stars value={score} onChange={setScore} size={22} />
+                <input className="pt-input" value={scoreNote} maxLength={500} onChange={(e) => setScoreNote(e.target.value)} placeholder="One line for your team, e.g. strong on routing, weak on Excel" />
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8 }}>
                 {c.status === "interview_r1" ? <button className="pt-btn primary" disabled={busy} onClick={async () => { if (await act({ action: "feedback", outcome: "advance" }, "Noted.")) onMove("interview_r2") }}>Next round</button> : null}
                 <button className="pt-btn primary" disabled={busy} onClick={async () => { if (await act({ action: "feedback", outcome: "offer" }, "Noted.")) onMove("offer") }}>Make an offer</button>

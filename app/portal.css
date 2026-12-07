@@ -719,3 +719,15 @@ a.pt-stat:hover { border-color: var(--line2); box-shadow: 0 2px 8px rgba(17,24,3
 .pt-rolestate { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 12px; color: var(--mute); }
 .pt-rolestate:hover { border-color: var(--line2); }
 .pt-rolestate-pop { position: absolute; top: 34px; left: 0; z-index: 30; width: 340px; padding: 14px; background: var(--card); border: 1px solid var(--line2); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+
+/* team notes + scorecards */
+.pt-stars { display: inline-flex; gap: 2px; line-height: 1; }
+.pt-stars button, .pt-stars span { all: unset; cursor: default; color: var(--line2); }
+.pt-stars button { cursor: pointer; }
+.pt-stars .on { color: #f59e0b; }
+.pt-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pt-notes li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
+.pt-notes-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.pt-notes-h .pt-small { margin-left: auto; }
+.pt-notes p { font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
+.pt-score { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
