@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parseRoleState, stateLabel } from "../lib/roleState"
+import { afterInterviewOutcome } from "../lib/stages"
+import { parseMove } from "../lib/moveRequest"
 
 test("role state rules", () => {
   assert.equal((parseRoleState({ state: "paused" }) as any).error, "Tell us why it's paused.")
@@ -11,4 +13,13 @@ test("role state rules", () => {
   assert.equal((parseRoleState({ state: "active", headcount: 0 }) as any).error, "Headcount should be between 1 and 500.")
   assert.equal(stateLabel({ state: "paused", reason: "budget", headcount: null, hired: null, updatedAt: null }), "Paused · budget not approved")
   assert.equal(stateLabel({ state: "active", reason: null, headcount: 4, hired: null, updatedAt: null }), "Active · hiring 4")
+})
+
+test("moving on after an interview records its outcome and carries feedback", () => {
+  assert.equal(afterInterviewOutcome("rejected"), "not_selected")
+  assert.equal(afterInterviewOutcome("offer"), "offer")
+  assert.equal(afterInterviewOutcome("interview_r2"), "advance")
+  assert.equal(afterInterviewOutcome("on_hold"), null)
+  const m = parseMove({ to: "offer", feedback: "  Strong on ops  " }) as any
+  assert.equal(m.feedback, "Strong on ops")
 })

@@ -269,7 +269,7 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
     try {
       const single = ids.length === 1
       const res = single
-        ? await fetch(`/api/candidates/${ids[0]}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, reason: v.reason, note: v.note || null, slots: v.slots, interview: v.interview, expected: before.get(ids[0])!.status }) })
+        ? await fetch(`/api/candidates/${ids[0]}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, reason: v.reason, note: v.note || null, feedback: v.feedback || null, slots: v.slots, interview: v.interview, expected: before.get(ids[0])!.status }) })
         : await fetch(`/api/candidates/bulk`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, to, reason: v.reason, note: v.note || null }) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.error || "Couldn't save that change.")
@@ -327,6 +327,15 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
   }
 
   const selectedList = [...selected].map((id) => byId.get(id)).filter(Boolean) as BoardCandidate[]
+  /** "first interview on Sat, 5 Dec" when the (single) candidate's interview took place and has no outcome yet. */
+  const pastInterviewLabel = (p: { ids: string[]; to: Stage }) => {
+    if (p.ids.length !== 1) return null
+    const c = byId.get(p.ids[0])
+    const iv = c?.interview
+    if (!c || (c.status !== "interview_r1" && c.status !== "interview_r2") || !iv || iv.status !== "confirmed" || !iv.chosen_slot?.start || iv.outcome) return null
+    if (Date.parse(iv.chosen_slot.start) + 45 * 60_000 > Date.now()) return null
+    return `${iv.round >= 2 ? "second" : "first"} interview on ${new Date(iv.chosen_slot.start).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`
+  }
   const bulkMoves = (["interview_r1", "on_hold", "rejected"] as Stage[]).filter((to) => selectedList.some((c) => canMove(c.status, to)))
   const pendingCount = data.candidates.filter((c) => c.status === "pending").length
   const newCount = data.candidates.filter((c) => isNew(c, data.lastSeenAt)).length
@@ -450,7 +459,7 @@ export default function Board({ initial, initialOpen, viewer, roleState }: { ini
       ) : null}
 
       {pending ? (
-        <MoveDialog to={pending.to} names={pending.ids.map((id) => prettyName(byId.get(id)?.summary.headline.name || "Candidate"))} busy={busy} error={null} warning={cancelWarning(pending)} onCancel={() => setPending(null)} onSubmit={submitMove} />
+        <MoveDialog to={pending.to} names={pending.ids.map((id) => prettyName(byId.get(id)?.summary.headline.name || "Candidate"))} busy={busy} error={null} warning={cancelWarning(pending)} onCancel={() => setPending(null)} onSubmit={submitMove} afterInterview={pastInterviewLabel(pending)} />
       ) : null}
 
       {sent ? (

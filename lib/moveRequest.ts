@@ -15,13 +15,15 @@ export interface InterviewRequest {
   host: "gatihire" | "own"
 }
 
-export function parseMove(body: any): { error: string } | { to: Stage; reason: string | null; note: string | null; slots: { start: string; end?: string }[]; expected: Stage | null; interview: InterviewRequest | null } {
+export function parseMove(body: any): { error: string } | { to: Stage; reason: string | null; note: string | null; feedback: string | null; slots: { start: string; end?: string }[]; expected: Stage | null; interview: InterviewRequest | null } {
   const to = String(body?.to || "") as Stage
   if (!STAGES.includes(to) || to === "pending" || to === "withdrawn") return { error: "Choose where to move the candidate." }
   const reason = to === "rejected" || to === "on_hold" ? String(body?.reason || "") : null
   if (to === "rejected" && !REJECT_REASON_IDS.includes(reason || "")) return { error: "Pick a reason for rejecting." }
   if (to === "on_hold" && !HOLD_REASON_IDS.includes(reason || "")) return { error: "Pick a reason for putting them on hold." }
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) || null : null
+  // How the interview went, when the candidate leaves an interview stage after it took place.
+  const feedback = typeof body?.feedback === "string" ? body.feedback.trim().slice(0, 500) || null : null
   if (reason === "other" && !note) return { error: "Add a short note explaining the reason." }
   const isInterview = to === "interview_r1" || to === "interview_r2"
   let slots: { start: string }[] = []
@@ -44,5 +46,5 @@ export function parseMove(body: any): { error: string } | { to: Stage; reason: s
     if (interview.host === "own" && !interview.location) return { error: "Add your meeting link, or let GatiHire set up Google Meet." }
   }
   const expected = typeof body?.expected === "string" && STAGES.includes(body.expected) ? (body.expected as Stage) : null
-  return { to, reason, note, slots, expected, interview }
+  return { to, reason, note, feedback, slots, expected, interview }
 }

@@ -8,13 +8,17 @@ import SlotPicker, { defaultDrafts, draftsProblem, draftsToSlots, type SlotDraft
 export type MoveSubmit = {
   reason: string | null
   note: string
+  /** How the interview went (shown when the candidate already had one). */
+  feedback?: string
   slots: { start: string }[]
   interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host: "gatihire" | "own" }
 }
 
 export default function MoveDialog({
-  to, names, busy, error, warning, onCancel, onSubmit,
+  to, names, busy, error, warning, onCancel, onSubmit, afterInterview,
 }: {
+  /** e.g. "first interview on Sat 5 Dec": asks how it went, saved with the move. */
+  afterInterview?: string | null
   to: Stage
   names: string[]
   busy: boolean
@@ -26,6 +30,7 @@ export default function MoveDialog({
 }) {
   const [reason, setReason] = useState<string | null>(null)
   const [note, setNote] = useState("")
+  const [feedback, setFeedback] = useState("")
   const isInterview = to === "interview_r1" || to === "interview_r2"
   const single = names.length === 1
   const [mode, setMode] = useState<string>("video")
@@ -64,6 +69,7 @@ export default function MoveDialog({
           onSubmit({
             reason,
             note: note.trim(),
+            feedback: afterInterview ? feedback.trim() : undefined,
             slots: isInterview && !suggest ? draftsToSlots(drafts) : [],
             interview: isInterview ? { mode, location: mode === "video" && host === "gatihire" ? null : location.trim() || null, interviewer: interviewer.trim() || null, suggest, host: mode === "video" ? host : "gatihire" } : undefined,
           })
@@ -129,6 +135,13 @@ export default function MoveDialog({
               <input className="pt-input" value={interviewer} maxLength={120} onChange={(e) => setInterviewer(e.target.value)} placeholder="Name and designation" />
             </div>
           </>
+        ) : null}
+
+        {afterInterview ? (
+          <div className="pt-field">
+            <label htmlFor="move-feedback" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink2)" }}>How did the {afterInterview} go? <span style={{ fontWeight: 400, color: "var(--mute)" }}>(optional, helps us send better candidates)</span></label>
+            <textarea id="move-feedback" className="pt-textarea" maxLength={500} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="e.g. Strong on operations, needs more client handling" />
+          </div>
         ) : null}
 
         <div className="pt-field">

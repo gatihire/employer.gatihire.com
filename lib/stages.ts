@@ -91,3 +91,8 @@ export const APP_STATUSES_MOVABLE_FROM: Record<string, string[]> = {
 }
 
 export const UNDO_MS = 10 * 60 * 1000
+
+/** The interview outcome implied by where the client moves a candidate after an interview took place. */
+export function afterInterviewOutcome(to: Stage): "advance" | "offer" | "not_selected" | null {
+  return to === "interview_r2" ? "advance" : to === "offer" ? "offer" : to === "rejected" ? "not_selected" : null
+}

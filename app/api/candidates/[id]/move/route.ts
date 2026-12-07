@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     candidates: [{ name: owned?.row?.name || "Candidate" }],
     to: parsed.to,
     reason: parsed.reason,
-    note: parsed.note,
+    note: [parsed.note, parsed.feedback ? `Interview feedback: ${parsed.feedback}` : null].filter(Boolean).join(" · ") || null,
     slots: parsed.slots,
     interview: parsed.interview,
   }).catch(() => {})

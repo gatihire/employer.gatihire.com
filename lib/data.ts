@@ -17,6 +17,7 @@ import {
   UNDO_MS,
   applicationStatusFor,
   canMove,
+  afterInterviewOutcome,
 } from "@/lib/stages"
 
 export interface RoleSummary {
@@ -349,6 +350,8 @@ export type MoveInput = {
   to: Stage
   reason?: string | null
   note?: string | null
+  /** How the interview went (moving on after an interview that took place). */
+  feedback?: string | null
   slots?: { start: string; end?: string }[]
   interview?: { mode: string; location: string | null; interviewer: string | null; suggest: boolean; host?: "gatihire" | "own" } | null
 }
@@ -434,6 +437,26 @@ export async function moveCandidate(
       .single()
     interviewId = created?.id ?? null
   }
+  // Moving on after an interview that already took place (decided 7 Dec): record
+  // its outcome from the move, so it doesn't sit as "feedback needed" forever.
+  let closed: { id: string; outcome: string | null }[] = []
+  if ((from === "interview_r1" || from === "interview_r2") && input.to !== from) {
+    const outcome = afterInterviewOutcome(input.to)
+    const { data: held } = await supabaseAdmin
+      .from("client_interviews")
+      .select("id, chosen_slot, duration_min")
+      .eq("share_candidate_id", shareCandidateId)
+      .eq("status", "confirmed")
+      .is("outcome", null)
+    const past = ((held || []) as any[]).filter((x) => x.chosen_slot?.start && Date.parse(x.chosen_slot.start) + Number(x.duration_min || 45) * 60_000 <= Date.now())
+    if (past.length) {
+      const nowIso = new Date().toISOString()
+      const fb = [input.feedback, input.to === "on_hold" ? "Put on hold after the interview." : null].filter(Boolean).join(" ") || null
+      await supabaseAdmin.from("client_interviews").update({ status: "completed", outcome, outcome_note: fb, outcome_at: nowIso, handled_at: null, updated_at: nowIso }).in("id", past.map((x) => x.id))
+      closed = past.map((x) => ({ id: x.id, outcome }))
+    }
+  }
+
   // Leaving the interview stages: open or upcoming interviews are off.
   let cancelled: { id: string; status: string }[] = []
   if (input.to === "rejected" || input.to === "on_hold" || input.to === "offer") {
@@ -460,7 +483,7 @@ export async function moveCandidate(
     type: `moved:${input.to}`,
     shareCandidateId: row.id,
     shareId: share?.id,
-    meta: { from, to: input.to, reason: input.reason ?? null, note: input.note ?? null, slots: input.slots ?? [], appFrom, appTo, interviewId, cancelled },
+    meta: { from, to: input.to, reason: input.reason ?? null, note: input.note ?? null, feedback: input.feedback ?? null, slots: input.slots ?? [], appFrom, appTo, interviewId, cancelled, closed },
   }).catch(() => {})
   await bumpVersion(viewer.clientId)
   return { ok: true, status: input.to, undoUntil, appFrom, appTo, interviewId, cancelledInterviews: cancelled.length }
@@ -502,6 +525,10 @@ export async function undoMove(viewer: { clientId: string; contactId: string; em
   for (const x of (meta.cancelled || []) as { id: string; status: string }[]) {
     const { data: back } = await supabaseAdmin.from("client_interviews").update({ status: x.status }).eq("id", x.id).eq("status", "cancelled").select("id")
     if (back?.length && x.status === "confirmed") restoredBooked.push(x.id)
+  }
+  // Re-open interviews the move had closed out (outcome recorded from the move).
+  for (const x of (meta.closed || []) as { id: string }[]) {
+    await supabaseAdmin.from("client_interviews").update({ status: "confirmed", outcome: null, outcome_note: null, outcome_at: null }).eq("id", x.id).eq("status", "completed")
   }
   // Put the Google invite back (same event, same Meet link).
   await flagInvites(restoredBooked, "restore_pending", { event: "restored" }).catch(() => {})
