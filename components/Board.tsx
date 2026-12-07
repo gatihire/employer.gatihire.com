@@ -8,6 +8,8 @@ import { factValue, noticeDays } from "@/lib/summary"
 import { prettyName, statusLine } from "@/lib/candidate-ui"
 import { snapshot } from "@/lib/snapshot"
 import { FactChips, Signals } from "./Snapshot"
+import RoleStateControl from "./RoleStateControl"
+import type { RoleState } from "@/lib/roleState"
 import CompareModal from "./CompareModal"
 import CandidateModal from "./CandidateModal"
 import MoveDialog, { type MoveSubmit } from "./MoveDialog"
@@ -137,7 +139,7 @@ function Card({ c, lastSeenAt, active, menuOpen, onOpen, onMenu, onPick, onHover
 
 // ── page ────────────────────────────────────────────────────────────────────
 
-export default function Board({ initial, initialOpen, viewer }: { initial: BoardData; initialOpen: string | null; viewer: { name: string; clientName: string } }) {
+export default function Board({ initial, initialOpen, viewer, roleState }: { initial: BoardData; initialOpen: string | null; viewer: { name: string; clientName: string }; roleState?: RoleState }) {
   const [data, setData] = useState(initial)
   const [view, setView] = useState<View>("list")
   const [tab, setTab] = useState(() => {
@@ -336,7 +338,7 @@ export default function Board({ initial, initialOpen, viewer }: { initial: Board
       <div className="pt-rolebar">
         <div style={{ minWidth: 0, flex: "1 1 260px" }}>
           <nav className="pt-crumb" aria-label="Breadcrumb" style={{ marginBottom: 4 }}><Link href="/roles">Roles</Link><span aria-hidden>/</span><b>{data.title}</b></nav>
-          <h1>{data.title}</h1>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h1>{data.title}</h1>{roleState ? <RoleStateControl jobId={data.jobId} initial={roleState} /> : null}</div>
           <p className="pt-sub">
             {[data.location, `${data.candidates.length} shared`, pendingCount ? `${pendingCount} to review` : "all reviewed", newCount ? `${newCount} new` : null].filter(Boolean).join(" · ")}
           </p>

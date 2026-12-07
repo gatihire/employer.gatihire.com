@@ -5,6 +5,8 @@ import { loadWorkspace } from "@/lib/nav"
 import { ago } from "@/lib/candidate-ui"
 import Shell from "@/components/Shell"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
+import { loadRoleStates } from "@/lib/roleStateData"
+import { stateLabel } from "@/lib/roleState"
 
 export const dynamic = "force-dynamic"
 
@@ -16,6 +18,7 @@ export default async function RolesPage() {
   const shared = new Set(ws.roles.map((r) => r.jobId))
   const { data: req } = await supabaseAdmin.from("jobs").select("id, title, city, location, status, openings, created_at").eq("client_id", viewer.clientId).eq("source", "client_portal").order("created_at", { ascending: false }).limit(20)
   const requested = ((req || []) as any[]).filter((j) => !shared.has(j.id))
+  const states = await loadRoleStates(viewer.clientId)
   return (
     <Shell active="roles" viewer={viewer} others={ws.others} counts={ws.counts} title="Roles" actions={<Link className="pt-btn primary" href="/roles/new">Request a new role</Link>}>
       {requested.length ? (
@@ -59,7 +62,7 @@ export default async function RolesPage() {
                   <td>
                     <Link className="title" href={`/roles/${r.jobId}`}>{r.title}</Link>
                     {r.newSinceVisit > 0 && r.lastSeenAt ? <span className="pt-new" style={{ marginLeft: 8 }}>{r.newSinceVisit} new</span> : null}
-                    {r.location ? <div className="pt-small">{r.location}</div> : null}
+                    <div className="pt-small">{[r.location, states.get(r.jobId) && states.get(r.jobId)!.state !== "active" ? stateLabel(states.get(r.jobId)!) : null].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td className={`n${c.pending ? " hot" : ""}`}>{c.pending || "–"}</td>
                   <td className="n hide-md">{c.interview_r1 + c.interview_r2 || "–"}</td>

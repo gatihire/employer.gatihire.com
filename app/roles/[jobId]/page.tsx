@@ -4,6 +4,7 @@ import { getBoard, markRoleSeen } from "@/lib/data"
 import Board from "@/components/Board"
 import Shell from "@/components/Shell"
 import { loadWorkspace } from "@/lib/nav"
+import { roleStateFor } from "@/lib/roleStateData"
 
 export const dynamic = "force-dynamic"
 
@@ -28,7 +29,7 @@ export default async function RolePage({ params, searchParams }: { params: { job
   void markRoleSeen(viewer.contactId, params.jobId, viewer.clientId).catch(() => {})
   return (
     <Shell active="roles" viewer={viewer} others={ws.others} counts={ws.counts} bare>
-      <Board initial={board} initialOpen={searchParams.c || null} viewer={{ name: viewer.name, clientName: viewer.clientName }} />
+      <Board initial={board} initialOpen={searchParams.c || null} viewer={{ name: viewer.name, clientName: viewer.clientName }} roleState={await roleStateFor(viewer.clientId, params.jobId)} />
     </Shell>
   )
 }

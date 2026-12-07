@@ -714,3 +714,8 @@ a.pt-stat:hover { border-color: var(--line2); box-shadow: 0 2px 8px rgba(17,24,3
 .pt-ctable th:first-child, .pt-ctable td.k { width: 150px; color: var(--mute); font-size: 13px; font-weight: 500; background: var(--bg); }
 .pt-ctable tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 760px) { .pt-ctable { table-layout: auto; min-width: 640px; } }
+
+/* role status control */
+.pt-rolestate { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 12px; color: var(--mute); }
+.pt-rolestate:hover { border-color: var(--line2); }
+.pt-rolestate-pop { position: absolute; top: 34px; left: 0; z-index: 30; width: 340px; padding: 14px; background: var(--card); border: 1px solid var(--line2); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
