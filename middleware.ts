@@ -17,7 +17,8 @@ export function middleware(req: NextRequest) {
       return NextResponse.json({ error: "Request blocked." }, { status: 403 })
     }
   }
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname === "/api/health") return NextResponse.next()
+  // /api/calendar/<token>: subscribed calendar apps can't sign in; the signed token is the key.
+  if (pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname === "/api/health" || pathname.startsWith("/api/calendar/")) return NextResponse.next()
   if (COOKIES.some((n) => req.cookies.get(n)?.value)) return NextResponse.next()
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Sign in first." }, { status: 401 })
   const url = req.nextUrl.clone()

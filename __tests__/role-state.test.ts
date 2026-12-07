@@ -23,3 +23,15 @@ test("moving on after an interview records its outcome and carries feedback", ()
   const m = parseMove({ to: "offer", feedback: "  Strong on ops  " }) as any
   assert.equal(m.feedback, "Strong on ops")
 })
+
+test("calendar feed token round-trips and rejects tampering", async () => {
+  process.env.PORTAL_SECRET = "test-secret"
+  const { feedToken, parseFeedToken, buildFeed } = await import("../lib/calendarFeed")
+  const id = "11111111-2222-3333-4444-555555555555"
+  const t = feedToken(id, 3)
+  assert.deepEqual(parseFeedToken(`${t}.ics`), { contactId: id, version: 3 })
+  assert.equal(parseFeedToken(t.replace(".3.", ".4.")), null)
+  const ics = buildFeed("GatiHire interviews · Acme", [{ uid: "x", start: "2026-12-08T05:30:00.000Z", durationMin: 45, title: "Interview: A, B", description: "Join: https://meet.google.com/abc", location: null }])
+  assert.match(ics, /DTSTART:20261208T053000Z/)
+  assert.match(ics, /SUMMARY:Interview: A\\, B/)
+})

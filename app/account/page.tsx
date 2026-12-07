@@ -6,6 +6,8 @@ import { ago } from "@/lib/candidate-ui"
 import Shell from "@/components/Shell"
 import TeamManager, { type Member } from "@/components/TeamManager"
 import SignOutAll from "@/components/SignOutAll"
+import { CalendarFeed, EmailPrefs } from "@/components/AccountPrefs"
+import { feedToken } from "@/lib/calendarFeed"
 import { Icon } from "@/components/Icon"
 
 export const dynamic = "force-dynamic"
@@ -15,7 +17,7 @@ export default async function AccountPage() {
   if (!viewer) redirect("/login?next=/account")
   const [ws, team, company] = await Promise.all([
     loadWorkspace(viewer),
-    supabaseAdmin.from("client_contacts").select("id, name, email, designation, last_login_at, created_at, is_primary").eq("client_id", viewer.clientId).eq("portal_access", true).is("revoked_at", null).order("created_at", { ascending: true }),
+    supabaseAdmin.from("client_contacts").select("id, name, email, designation, last_login_at, created_at, is_primary, session_version, notify_prefs").eq("client_id", viewer.clientId).eq("portal_access", true).is("revoked_at", null).order("created_at", { ascending: true }),
     supabaseAdmin.from("clients").select("name, website, industry, location, logo_url, employee_count").eq("id", viewer.clientId).maybeSingle(),
   ])
   const members: Member[] = ((team.data || []) as any[]).map((m) => ({ id: m.id, name: m.name, email: m.email, designation: m.designation || null, lastLogin: m.last_login_at ? ago(m.last_login_at) : null, you: m.id === viewer.contactId }))
@@ -53,6 +55,16 @@ export default async function AccountPage() {
               {gh.phone ? <a className="pt-btn" href={`tel:${gh.phone.replace(/\s/g, "")}`}><Icon name="phone" />{gh.phone}</a> : null}
               {gh.whatsapp ? <a className="pt-btn" href={`https://wa.me/${gh.whatsapp}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" />WhatsApp us</a> : null}
             </div>
+          </section>
+
+          <section className="pt-section" aria-label="Calendar">
+            <h2 className="pt-h2">Interview calendar</h2>
+            {me ? <CalendarFeed url={`${(process.env.EMPLOYER_PORTAL_URL || "https://employer.gatihire.com").replace(/\/$/, "")}/api/calendar/${feedToken(viewer.contactId, Number(me.session_version || 0))}.ics`} /> : null}
+          </section>
+
+          <section className="pt-section" aria-label="Email notifications">
+            <h2 className="pt-h2">Email notifications</h2>
+            <EmailPrefs initial={{ new_candidates: me?.notify_prefs?.new_candidates !== false, reminders: me?.notify_prefs?.reminders !== false }} />
           </section>
 
           <section className="pt-section" aria-label="Your sign-in">

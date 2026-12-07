@@ -731,3 +731,13 @@ a.pt-stat:hover { border-color: var(--line2); box-shadow: 0 2px 8px rgba(17,24,3
 .pt-notes-h .pt-small { margin-left: auto; }
 .pt-notes p { font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
 .pt-score { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+
+/* account: email prefs */
+.pt-prefs { list-style: none; margin: 0; padding: 4px 0; }
+.pt-prefs li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; }
+.pt-prefs li + li { border-top: 1px solid var(--line); }
+.pt-switch { all: unset; cursor: pointer; flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--line2); position: relative; transition: background .15s; }
+.pt-switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.pt-switch[aria-checked="true"] { background: var(--navy, #1E3A8A); }
+.pt-switch[aria-checked="true"] span { transform: translateX(16px); }
+.pt-switch:focus-visible { outline: 2px solid var(--blue, #2563EB); outline-offset: 2px; }
